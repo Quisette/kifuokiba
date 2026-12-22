@@ -1,32 +1,13 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>棋譜庫 Library <span class="muted" style="font-size: 16px">{{ games.length }} games</span></h1>
-      <div class="actions">
-        <button type="button" class="btn" @click="showImport = !showImport">Import</button>
-        <a class="btn" href="#/record">Record a game</a>
-        <button type="button" class="btn" :disabled="!games.length" @click="analyse(games.map((g) => g.id))">Analyse shown</button>
-        <a class="btn" :class="{ disabled: !games.length }" :href="'/api/export/games' + qs({ ...f, utf8: '1' })" download title="Every game shown, as KIF files in a zip">Export shown (.zip)</a>
-      </div>
-    </div>
+    <PageHead title="Library" jp="棋譜庫">
+      <template #sub>{{ games.length }} game{{ games.length === 1 ? "" : "s" }}{{ hasFilter ? " match" : "" }}</template>
+      <button type="button" class="btn" :disabled="!games.length" @click="analyse(games.map((g) => g.id))">Analyse shown</button>
+      <a class="btn" :class="{ disabled: !games.length }" :href="'/api/export/games' + qs({ ...f, utf8: '1' })" download title="Every game shown, as KIF files in a zip">Export shown (.zip)</a>
+      <a class="btn" href="#/record">Record a game</a>
+      <button type="button" class="btn primary" :aria-expanded="showImport" @click="showImport = !showImport">Add games</button>
+    </PageHead>
     <ImportPanel v-if="showImport" style="margin-bottom: 16px" />
-
-    <div class="collections">
-      <button type="button" class="chip" :class="{ on: !hasFilter }" @click="clear">全て All</button>
-      <button
-        v-for="c in collections"
-        :key="c.id"
-        type="button"
-        class="chip"
-        :class="{ on: JSON.stringify(c.filter) === JSON.stringify(cleanFilter) }"
-        @click="applyCollection(c.filter)"
-        @contextmenu.prevent="deleteCollection(c)"
-        :title="'Right-click to delete'"
-      >
-        {{ c.name }}
-      </button>
-      <button v-if="hasFilter" type="button" class="chip" @click="saveCollection">＋ Save as collection</button>
-    </div>
 
     <form class="filters" @submit.prevent>
       <label class="field grow">
@@ -45,20 +26,23 @@
         Result
         <select v-model="f.result">
           <option value="">Any</option>
-          <option value="win">勝 Win</option>
-          <option value="loss">負 Loss</option>
-          <option value="draw">分 Draw</option>
+          <option value="win">○ Won</option>
+          <option value="loss">● Lost</option>
+          <option value="draw">△ Drawn</option>
         </select>
       </label>
       <label class="field">
-        戦型 Opening
+        Opening
         <select v-model="f.opening">
           <option value="">Any</option>
           <option v-for="o in facets?.openings ?? []" :key="o.value" :value="o.value">{{ o.value }} ({{ o.n }})</option>
         </select>
       </label>
+      <details class="morefilters" :open="moreActive > 0">
+        <summary class="btn">More filters<span v-if="moreActive" class="mark l3">{{ moreActive }}</span></summary>
+        <div class="grid-filters">
       <label class="field">
-        囲い Castle
+        Castle
         <select v-model="f.castle">
           <option value="">Any</option>
           <option v-for="o in facets?.castles ?? []" :key="o.value" :value="o.value">{{ o.value }} ({{ o.n }})</option>
@@ -108,9 +92,28 @@
           <option value="no">Not yet</option>
         </select>
       </label>
+        </div>
+      </details>
     </form>
+    <div v-if="collections.length || hasFilter" class="collections">
+      <button type="button" class="chip" :class="{ on: !hasFilter }" @click="clear">All games</button>
+      <button
+        v-for="c in collections"
+        :key="c.id"
+        type="button"
+        class="chip"
+        :class="{ on: JSON.stringify(c.filter) === JSON.stringify(cleanFilter) }"
+        @click="applyCollection(c.filter)"
+        @contextmenu.prevent="deleteCollection(c)"
+        :title="'Right-click to delete'"
+      >
+        {{ c.name }}
+      </button>
+      <button v-if="hasFilter" type="button" class="chip" @click="saveCollection">＋ Save as collection</button>
+    </div>
 
-    <div v-if="selected.size" class="bulk panel">
+
+    <div v-if="selected.size" class="bulk">
       <span>{{ selected.size }} selected</span>
       <button type="button" class="btn small" @click="analyse([...selected])">Analyse</button>
       <input v-model="bulkTag" placeholder="tag" style="min-height: 30px; width: 140px" />
@@ -135,9 +138,9 @@
         <tbody>
           <tr v-for="g in games.slice(0, visible)" :key="g.id" class="row" @click="open(g.id)">
             <td @click.stop><input type="checkbox" :aria-label="`Select game ${g.id}`" :checked="selected.has(g.id)" @change="toggle(g.id)" /></td>
-            <td>{{ g.date || "—" }}</td>
+            <td class="num" :title="g.date">{{ g.date.slice(0, 10) || "—" }}</td>
             <td>
-              <span class="res" :class="g.myResult || 'none'" style="width: 24px; height: 24px; font-size: 13px">{{ resultChar(g.myResult) }}</span>
+              <span class="res" :class="g.myResult || 'none'">{{ resultChar(g.myResult) }}</span>
             </td>
             <td>
               <span :class="{ me: g.mySide === 'black' }">☗{{ g.black }}</span>
@@ -174,6 +177,7 @@
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { api, GameListItem, live, qs, resultChar, toast } from "../api";
 import { go, route } from "../router";
+import PageHead from "../components/PageHead.vue";
 import ImportPanel from "../components/ImportPanel.vue";
 
 type Facet = { value: string; n: number };
@@ -211,9 +215,9 @@ const columns = [
   { key: "date", label: "Date" },
   { key: "myResult", label: "Result" },
   { key: "black", label: "Players" },
-  { key: "strategy", label: "戦型" },
-  { key: "black_castle", label: "囲い ☗/☖" },
-  { key: "move_count", label: "手数" },
+  { key: "strategy", label: "Opening" },
+  { key: "black_castle", label: "Castles ☗/☖" },
+  { key: "move_count", label: "Moves" },
   { key: "time_control", label: "Time" },
   { key: "myAccuracy", label: "Accuracy" },
   { key: "mistakes", label: "悪手" },
@@ -225,6 +229,7 @@ const cleanFilter = computed(() => {
   for (const [k, v] of Object.entries(f)) if (v !== "" && k !== "sort" && k !== "desc") out[k] = v;
   return out;
 });
+const moreActive = computed(() => ["castle", "matchup", "opponent", "tag", "source", "dateFrom", "dateTo", "analysed"].filter((k) => (f as Record<string, unknown>)[k]).length);
 const hasFilter = computed(() => Object.keys(cleanFilter.value).length > 0);
 
 // Large libraries: render rows in pages; filters, sorting and bulk actions still cover every match.
@@ -316,18 +321,6 @@ async function deleteSelected() {
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.actions {
-  display: flex;
-  gap: 8px;
-}
 .collections {
   display: flex;
   flex-wrap: wrap;
@@ -337,14 +330,33 @@ async function deleteSelected() {
 .filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: 10px;
   margin-bottom: 14px;
 }
-.filters .field {
-  min-width: 120px;
+.filters > .field {
+  min-width: 130px;
 }
 .filters .grow {
-  flex: 1 1 220px;
+  flex: 1 1 240px;
+}
+.morefilters summary {
+  list-style: none;
+}
+.morefilters[open] {
+  flex-basis: 100%;
+}
+.grid-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+  padding: 14px;
+  background: var(--panel-2);
+  border-radius: 6px;
+}
+.num {
+  font-variant-numeric: tabular-nums;
 }
 .more {
   display: flex;
@@ -356,12 +368,13 @@ async function deleteSelected() {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 8px 12px;
+  padding: 10px 14px;
+  background: var(--panel-2);
+  border-radius: 6px;
   margin-bottom: 10px;
   flex-wrap: wrap;
 }
 .me {
-  color: var(--gold-soft);
-  font-weight: 600;
+  font-weight: 700;
 }
 </style>

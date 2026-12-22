@@ -1,15 +1,20 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>検討盤 Study board</h1>
+    <PageHead title="Study board" jp="検討盤">
+      <template #sub>Play both sides from any position. A different move starts a variation.</template>
       <span v-if="studyId" class="study-title">
+        <span class="muted small" role="status">{{ { saving: "Saving…", saved: "Saved", error: "Couldn't save", "": "" }[saveState] }}</span>
         <label class="sr-only" for="study-title">Study title</label>
         <input id="study-title" v-model="studyTitle" class="serif" />
-        <span class="muted small" role="status">{{ { saving: "Saving…", saved: "Saved", error: "Couldn't save", "": "" }[saveState] }}</span>
+        <a class="btn primary" :href="`#/drill/${studyId}?side=${drillSide}`" title="Practise the study's moves for one side, spaced over days">Drill this study</a>
       </span>
-      <span class="muted">Play both sides from any position. A different move starts a variation; the engine looks at each new position.</span>
-      <a v-if="backHref" class="btn small" :href="backHref">← Back to the game</a>
-    </div>
+      <form v-else class="study-title" @submit.prevent="createStudy">
+        <label class="sr-only" for="new-study-title">Study title</label>
+        <input id="new-study-title" v-model="newTitle" placeholder="Title, e.g. 角換わり ▲4五桂" />
+        <button type="submit" class="btn primary">Save study</button>
+      </form>
+      <a v-if="backHref" class="btn" :href="backHref">Back to the game</a>
+    </PageHead>
 
     <form class="setup" @submit.prevent="loadInput">
       <label class="sr-only" for="board-input">Position or kifu</label>
@@ -48,7 +53,7 @@
           </div>
         </div>
         <div v-if="editing" class="nav">
-          <button type="button" class="btn" @click="flip = !flip">Flip 反転</button>
+          <button type="button" class="btn" @click="flip = !flip">Flip</button>
           <span class="here muted">Editing the position</span>
         </div>
         <div v-else class="nav">
@@ -56,13 +61,12 @@
           <button type="button" class="btn" aria-label="Previous move" @click="step(-1)">◀</button>
           <button type="button" class="btn" aria-label="Next move" @click="step(1)">▶</button>
           <button type="button" class="btn" aria-label="Last move" @click="cursor = line.length - 1">▶|</button>
-          <button type="button" class="btn" @click="flip = !flip">Flip 反転</button>
+          <button type="button" class="btn" @click="flip = !flip">Flip</button>
           <span class="here serif">{{ cursor ? `${shown.ply}手目 ${shown.text}` : "開始局面" }}</span>
         </div>
       </section>
 
       <section class="panel moves-col">
-        <div class="cap" style="padding: 12px 14px 6px">棋譜 Moves</div>
         <ol class="moves" aria-label="棋譜 Moves">
           <li v-for="(p, i) in line" :key="i" :class="{ on: i === cursor, side: p.index > 0 }" :data-index="i" @click="cursor = i">
             <span class="n">{{ i ? p.ply : "" }}</span>
@@ -87,14 +91,14 @@
           <button type="button" class="btn small" :disabled="cursor >= line.length - 1" title="Delete the moves after this one" @click="cutHere">Delete after here</button>
         </div>
         <div v-if="!editing" class="comment">
-          <label class="cap" for="board-comment">コメント Comment · {{ cursor ? `${shown.ply}手目 ${shown.text}` : "start position" }}</label>
+          <label class="cap" for="board-comment">Comment on {{ cursor ? `${shown.ply}手目 ${shown.text}` : "the start" }}</label>
           <textarea id="board-comment" v-model="comment" rows="3" placeholder="Why this move, what to remember…"></textarea>
         </div>
       </section>
 
       <section v-if="editing" class="side-col">
         <div class="panel box edit">
-          <div class="cap">局面編集 Edit position</div>
+          <div class="cap">Edit the position</div>
           <p class="muted small">
             Drag pieces between the board and the stands. Double-click or right-click a piece to promote it or turn it to the other side. Pieces not in play wait on ☖'s stand.
           </p>
@@ -125,7 +129,7 @@
 
       <section v-else class="side-col">
         <div class="panel box">
-          <div class="cap">検討 Engine</div>
+          <div class="cap">Engine</div>
           <template v-if="!engineSet">
             <div class="muted">Set a USI engine in <a href="#/settings">Settings</a> to see evaluations.</div>
           </template>
@@ -169,12 +173,7 @@
         </div>
 
         <div class="panel box">
-          <form v-if="!studyId" class="row" @submit.prevent="createStudy">
-            <label class="sr-only" for="new-study-title">Study title</label>
-            <input id="new-study-title" v-model="newTitle" placeholder="Title, e.g. 角換わり ▲4五桂" />
-            <button type="submit" class="btn primary">Save study</button>
-          </form>
-          <div class="cap">この局面 This position</div>
+          <div class="cap">This position</div>
           <div class="row">
             <button type="button" class="btn" :disabled="line.length < 2 || saving" @click="saveAsGame">Save as game</button>
             <button
@@ -192,7 +191,6 @@
             <a class="btn" :href="diagramHref" download>Diagram (.svg)</a>
             <button type="button" class="btn" @click="copyPosition">Copy position</button>
             <button type="button" class="btn" @click="startEdit">Edit position</button>
-            <a v-if="studyId" class="btn" :href="`#/drill/${studyId}?side=${drillSide}`" title="Practise the study's moves for one side, spaced over days">Drill this study</a>
           </div>
           <code class="sfen">{{ usiString }}</code>
         </div>
@@ -200,7 +198,7 @@
     </div>
 
     <section v-if="studies.length" class="panel studies">
-      <div class="cap">保存した研究 Saved studies</div>
+      <div class="cap">Saved studies</div>
       <ul>
         <li v-for="st in studies" :key="st.id" :class="{ on: st.id === studyId }">
           <a :href="`#/board/${st.id}`" class="serif">{{ st.title }}</a>
@@ -222,6 +220,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { Color, InitialPositionSFEN, Position, PositionChange, Record as KRecord, RecordFormatType, detectRecordFormat, exportKIF, formatMove, importCSA, importJKFString, importKI2, importKIF } from "tsshogi";
 import { api, evalText, live, toast, winRate } from "../api";
 import { route } from "../router";
+import PageHead from "../components/PageHead.vue";
 import ShogiBoard from "../components/ShogiBoard.vue";
 import AddToNotebook from "../components/AddToNotebook.vue";
 import ThreatCheck from "../components/ThreatCheck.vue";
@@ -710,13 +709,6 @@ watch(cursor, (i) => {
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
 .setup {
   display: flex;
   gap: 8px;
@@ -727,16 +719,16 @@ watch(cursor, (i) => {
   min-width: 0;
 }
 .error {
-  color: var(--loss);
+  color: var(--bad);
   font-size: 13px;
   margin-bottom: 8px;
 }
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(200px, 0.6fr) minmax(240px, 0.8fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 236px 280px;
+  gap: 22px;
   align-items: start;
-  margin-top: 12px;
+  margin-top: 16px;
 }
 @media (max-width: 1100px) {
   .layout {
@@ -754,26 +746,6 @@ watch(cursor, (i) => {
     flex-wrap: wrap;
   }
 }
-.board-wrap {
-  display: flex;
-  gap: 8px;
-}
-.evalbar {
-  width: 14px;
-  border: 1px solid var(--line-2);
-  border-radius: 4px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.evalbar .w {
-  background: var(--gold-bg);
-  transition: flex 0.3s;
-}
-.evalbar .b {
-  background: var(--win);
-  transition: flex 0.3s;
-}
 .nav {
   display: flex;
   gap: 6px;
@@ -789,57 +761,11 @@ watch(cursor, (i) => {
   display: flex;
   flex-direction: column;
 }
-.moves {
-  list-style: none;
-  margin: 0;
-  padding: 4px 6px;
-  max-height: 460px;
-  overflow-y: auto;
-}
-.moves li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 4px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.moves li.on {
-  background: var(--gold-bg);
-}
-.moves li.side .m {
-  color: var(--gold-soft);
-}
-.alt-mark {
-  font: inherit;
-  font-size: 11px;
-  color: var(--muted);
-  background: var(--panel-2);
-  border: 1px solid var(--line-2);
-  border-radius: 4px;
-  padding: 0 5px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.alt-mark:hover {
-  border-color: var(--gold);
-  color: var(--text);
-}
-.moves .n {
-  width: 2em;
-  text-align: right;
-  color: var(--muted);
-  font-size: 12px;
-}
-.moves .m {
-  flex: 1;
-}
-.moves .ev {
-  color: var(--muted);
-  font-size: 12px;
+.moves li.side:not(.on) .m {
+  color: var(--info-text);
 }
 .pad {
-  padding: 8px 12px 12px;
+  padding: 8px 0 12px;
 }
 .side-col {
   display: flex;
@@ -847,7 +773,7 @@ watch(cursor, (i) => {
   gap: 16px;
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -867,23 +793,23 @@ watch(cursor, (i) => {
 .problems {
   margin: 0;
   padding-left: 1.2em;
-  color: var(--loss);
+  color: var(--bad);
   font-size: 13px;
 }
-.small {
-  font-size: 12px;
-}
 .study-title {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: baseline;
   gap: 8px;
 }
 .study-title input {
   font-size: 18px;
-  min-width: 14em;
+  width: 14em;
+  max-width: 100%;
 }
 .comment {
-  padding: 0 12px 12px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -892,13 +818,9 @@ watch(cursor, (i) => {
   width: 100%;
   resize: vertical;
 }
-.moves .cm {
-  color: var(--muted);
-  font-size: 12px;
-}
 .studies {
-  margin-top: 18px;
-  padding: 12px 16px;
+  margin-top: 32px;
+  padding-top: 12px;
 }
 .studies ul {
   list-style: none;
@@ -915,10 +837,7 @@ watch(cursor, (i) => {
   padding: 4px 6px;
   border-radius: 6px;
 }
-.studies li.on {
-  background: var(--gold-bg);
-}
-.studies li a {
+.studies li a.serif {
   flex: 1;
   min-width: 0;
 }
@@ -933,7 +852,7 @@ watch(cursor, (i) => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--gold);
+  background: var(--accent);
   animation: pulse 1s ease-in-out infinite;
 }
 @keyframes pulse {
@@ -967,7 +886,7 @@ watch(cursor, (i) => {
   text-overflow: ellipsis;
 }
 .lrow:hover {
-  border-color: var(--gold);
+  border-color: var(--accent);
 }
 .lev {
   min-width: 4.5em;
@@ -984,5 +903,12 @@ watch(cursor, (i) => {
   word-break: break-all;
   color: var(--muted);
   user-select: all;
+}
+.studies li.on {
+  background: var(--panel-2);
+  font-weight: 700;
+}
+ol.moves {
+  max-height: 440px;
 }
 </style>

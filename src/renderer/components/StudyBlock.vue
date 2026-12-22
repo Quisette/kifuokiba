@@ -102,7 +102,7 @@ figcaption {
   cursor: pointer;
 }
 .alt:hover {
-  border-color: var(--gold);
+  border-color: var(--accent);
   color: var(--text);
 }
 .comment {

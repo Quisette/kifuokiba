@@ -1,10 +1,6 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>復習カード Mistake review</h1>
-      <a class="btn small" href="#/puzzles">詰将棋 Mates from my games</a>
-      <span v-if="queue.length" class="serif progress-label">{{ index + 1 }} / {{ queue.length }}</span>
-      <div class="progress" v-if="queue.length"><span :style="{ width: (index / queue.length) * 100 + '%' }"></span></div>
+    <PageHead title="Mistake cards" jp="復習">
       <label class="field">
         Deck
         <select v-model="deck" @change="load">
@@ -22,7 +18,7 @@
           <option value="custom">Custom…</option>
         </select>
       </label>
-      <button v-if="savedDeck" type="button" class="btn small" :title="`Delete the deck ${savedDeck.name} (its cards stay)`" @click="deleteDeck">Delete deck</button>
+      <button v-if="savedDeck" type="button" class="btn" :title="`Delete the deck ${savedDeck.name} (its cards stay)`" @click="deleteDeck">Delete deck</button>
       <label class="field">
         Mode
         <select v-model="cram" @change="load">
@@ -30,10 +26,10 @@
           <option :value="true">Practise all</option>
         </select>
       </label>
-      <a class="btn small" :href="`/api/cards/export/anki${deckQuery()}`" download="kifu-study-cards.txt" title="Tab-separated file for Anki's File → Import (the chosen deck)">Export to Anki</a>
-    </div>
+      <a class="btn" :href="`/api/cards/export/anki${deckQuery()}`" download="kifu-study-cards.txt" title="Tab-separated file for Anki's File → Import (the chosen deck)">Export to Anki</a>
+    </PageHead>
 
-    <form v-if="deck === 'custom'" class="builder panel" @submit.prevent="saveDeck">
+    <form v-if="deck === 'custom'" class="builder" @submit.prevent="saveDeck">
       <label v-for="f in FACETS" :key="f.key" class="field">
         {{ f.label }}
         <select v-model="custom[f.key]" @change="load">
@@ -60,7 +56,7 @@
 
     <div v-if="loading" class="empty">Loading…</div>
     <div v-else-if="!card" class="empty">
-      <div class="serif" style="font-size: 20px; margin-bottom: 6px">{{ total ? "今日の復習は完了 · All done for now" : "No cards yet" }}</div>
+      <div class="serif" style="font-size: 20px; margin-bottom: 6px">{{ total ? "All done for now" : "No cards yet" }}</div>
       <div v-if="!total">Cards are made automatically from your 悪手 and 大悪手 once games are analysed, or with “Make card” on any position.</div>
       <div v-if="session.reviewed" class="session">
         This session: {{ session.reviewed }} card{{ session.reviewed === 1 ? "" : "s" }}, {{ session.right }} right first time
@@ -78,7 +74,7 @@
 
     <div v-else class="layout">
       <section class="board-col">
-        <div class="prompt serif">{{ card.side === "black" ? "☗" : "☖" }}番 · Find a better move</div>
+        <div class="prompt">{{ card.side === "black" ? "☗" : "☖" }} to move. Find the better move.</div>
         <div class="muted ctx">
           From {{ card.black }} vs {{ card.white }} {{ card.date ? "· " + card.date.slice(0, 10) : "" }} · before move {{ card.ply }} ·
           <a :href="`#/game/${card.game_id}?ply=${card.ply - 1}`">open game here</a>
@@ -104,11 +100,18 @@
             <button type="button" class="btn" :disabled="!!answer" @click="reveal">Show answer</button>
           </span>
         </div>
-        <div v-if="hint && !answer" class="panel hint">Hint: move your {{ hintText }}.</div>
-        <div v-if="card.note" class="panel hint">📝 {{ card.note }}</div>
+        <div v-if="hint && !answer" class="hint">Hint: move your {{ hintText }}.</div>
+        <div v-if="card.note" class="hint">📝 {{ card.note }}</div>
       </section>
 
       <section class="side-col">
+        <div class="panel box where">
+          <div class="progress-label"><b>{{ index + 1 }}</b> of {{ queue.length }}</div>
+          <div class="progress"><span :style="{ width: ((index + (answer ? 1 : 0)) / queue.length) * 100 + '%' }"></span></div>
+          <div class="muted small">
+            {{ counts?.total ?? 0 }} cards in all, {{ counts?.reviewedToday ?? 0 }} reviewed today<template v-if="counts?.leeches">, <span title="Cards failed 4+ times">{{ counts.leeches }} leech{{ counts.leeches === 1 ? "" : "es" }}</span></template>
+          </div>
+        </div>
         <div v-if="answer" class="panel box">
           <div class="verdict serif" :class="answer.correct ? 'ok' : 'ng'">
             {{ answer.correct ? "Good ✓" : answer.revealed ? "Answer" : "Not quite ✗" }}
@@ -159,12 +162,6 @@
             <small>{{ preview(r) }}</small>
           </button>
         </div>
-        <div class="panel box stats">
-          <span><span class="cap">Due</span><br /><b class="serif">{{ counts?.due ?? 0 }}</b></span>
-          <span><span class="cap">Cards</span><br /><b class="serif">{{ counts?.total ?? 0 }}</b></span>
-          <span><span class="cap">Today</span><br /><b class="serif">{{ counts?.reviewedToday ?? 0 }}</b></span>
-          <span title="Cards failed 4+ times"><span class="cap">Leeches</span><br /><b class="serif">{{ counts?.leeches ?? 0 }}</b></span>
-        </div>
       </section>
     </div>
 
@@ -180,6 +177,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { Position } from "tsshogi";
+import PageHead from "../components/PageHead.vue";
 import { api, Card, qs, Settings, toast } from "../api";
 import { route } from "../router";
 import { Rating } from "../../core/sm2";
@@ -262,6 +260,9 @@ async function load() {
   queue.value = await api.get<Card[]>("/api/cards" + deckQuery({ due: cram.value ? "" : "1" }));
   queue.value = queue.value.filter((c) => !c.suspended);
   if (cram.value) queue.value.sort(() => Math.random() - 0.5);
+  // The Today page shows one card: start with it, and answer it if a move was already played there.
+  const first = queue.value.findIndex((c) => c.id === Number(route.query.get("card")));
+  if (first > 0) queue.value.unshift(...queue.value.splice(first, 1));
   index.value = 0;
   resetCard();
   counts.value = await api.get("/api/cards/counts");
@@ -269,7 +270,12 @@ async function load() {
   okLoss.value = st.cardOkLoss;
   sched.value = { scheduler: st.scheduler, desiredRetention: st.desiredRetention };
   loading.value = false;
+  if (first >= 0 && route.query.get("play") && !playedFromLink) {
+    playedFromLink = true;
+    void onMove(route.query.get("play")!);
+  }
 }
+let playedFromLink = false;
 onMounted(load);
 
 function resetCard() {
@@ -451,59 +457,47 @@ const nextDue = computed(() => {
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 18px;
-  margin-bottom: 16px;
-}
 .threat-note {
   font-size: 13px;
-  color: var(--loss);
+  color: var(--bad);
 }
 .builder {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px 14px;
-  padding: 12px 14px;
+  padding: 14px;
+  background: var(--panel-2);
+  border-radius: 6px;
   margin-bottom: 16px;
 }
-.builder .small {
-  font-size: 12px;
-}
 .leech {
-  border-color: var(--loss);
+  border-color: var(--bad);
 }
-.progress-label {
-  font-size: 22px;
+.progress-label b {
+  font-size: 30px;
+  font-weight: 900;
 }
 .progress {
-  flex: 1 1 200px;
-  height: 8px;
+  height: 6px;
   background: var(--line);
   border-radius: 4px;
-  margin-bottom: 8px;
   display: flex;
 }
 .progress span {
-  background: var(--gold);
+  background: var(--accent);
   border-radius: 4px;
 }
 .layout {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: 36px;
   align-items: flex-start;
 }
 .board-col {
-  flex: 3 1 480px;
+  flex: 1.7 1 480px;
   min-width: 0;
   max-width: 900px;
-}
-.prompt {
-  font-size: 22px;
 }
 .ctx {
   font-size: 13px;
@@ -516,18 +510,20 @@ const nextDue = computed(() => {
   flex-wrap: wrap;
 }
 .hint {
+  background: var(--panel-2);
+  border-radius: 6px;
   margin-top: 10px;
   padding: 10px 12px;
 }
 .side-col {
-  flex: 2 1 320px;
+  flex: 1 1 300px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -544,7 +540,7 @@ const nextDue = computed(() => {
   color: var(--good);
 }
 .verdict.ng {
-  color: var(--loss);
+  color: var(--bad);
 }
 .cmp {
   display: grid;
@@ -579,21 +575,16 @@ const nextDue = computed(() => {
   cursor: pointer;
 }
 .grade.on {
-  border-color: var(--gold);
-  color: var(--gold-soft);
+  border-color: var(--select);
+  background: var(--select);
+  color: var(--on-select);
+}
+.grade.on small {
+  color: inherit;
 }
 .grade small {
   font-size: 12px;
   font-weight: 400;
   color: var(--muted);
-}
-.stats {
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 22px;
-  font-size: 13px;
-}
-.stats b {
-  font-size: 20px;
 }
 </style>

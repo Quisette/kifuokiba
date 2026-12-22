@@ -79,7 +79,7 @@ async function save() {
 .dlg {
   background: var(--panel);
   color: var(--text);
-  border: 1px solid var(--gold);
+  border: 1px solid var(--accent);
   border-radius: 10px;
   padding: 0;
   width: min(520px, 92vw);

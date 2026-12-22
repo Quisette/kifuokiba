@@ -1,14 +1,13 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1 v-if="goalMate">詰将棋<template v-if="mateLen"> Mate in {{ mateLen }}</template></h1>
-      <h1 v-else-if="goalConvert">勝ち切り Win it again</h1>
-      <h1 v-else>実戦練習 Play it out</h1>
-      <span v-if="goalMate" class="muted">{{ mySideMark }} to move and mate. Every move must keep the mate; the engine defends.</span>
-      <span v-else-if="goalConvert" class="muted">You were winning here and let it slip. Play it out against the engine without letting your winning chances fall below {{ KEEP }}%.</span>
-      <span v-else class="muted">You play {{ mySideMark }} from this position; the engine answers. Good for converting won positions you let slip.</span>
-      <a v-if="backHref" class="btn small" :href="backHref">← Back</a>
-    </div>
+    <PageHead :title="goalMate ? (mateLen ? `Mate in ${mateLen}` : 'Find the mate') : goalConvert ? 'Win it again' : 'Play it out'" :jp="goalMate ? '詰将棋' : goalConvert ? '勝ち切り' : '実戦練習'">
+      <template #sub>
+        <template v-if="goalMate">{{ mySideMark }} to move and mate. Every move must keep the mate; the engine defends.</template>
+        <template v-else-if="goalConvert">You were winning here and let it slip. Don't let your winning chances fall below {{ KEEP }}%.</template>
+        <template v-else>You play {{ mySideMark }} from this position; the engine answers.</template>
+      </template>
+      <a v-if="backHref" class="btn" :href="backHref">Back</a>
+    </PageHead>
     <div v-if="!start" class="empty">No position given. Open a game or a card and choose "Play it out".</div>
     <div v-else class="layout">
       <div>
@@ -64,6 +63,7 @@ import { computed, ref, watch } from "vue";
 import { Color, Position, formatMove } from "tsshogi";
 import { api, evalText, winRate } from "../api";
 import { route } from "../router";
+import PageHead from "../components/PageHead.vue";
 import ShogiBoard from "../components/ShogiBoard.vue";
 
 type Line = { score?: number; mate?: number };
@@ -196,17 +196,10 @@ function resign() {
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 36px;
   align-items: start;
 }
 @media (max-width: 1000px) {
@@ -220,24 +213,20 @@ function resign() {
   gap: 16px;
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.status {
-  font-family: var(--serif);
-  font-size: 20px;
 }
 .status.won {
   color: var(--win);
 }
 .status.lost,
 .status.error {
-  color: var(--loss);
+  color: var(--bad);
 }
 .warning {
-  color: var(--loss);
+  color: var(--bad);
   font-size: 13px;
 }
 .bar {
@@ -257,14 +246,10 @@ function resign() {
   gap: 8px;
   flex-wrap: wrap;
 }
-.small {
-  font-size: 12px;
-}
 .moves ol {
   margin: 0;
   padding-left: 2.5em;
   columns: 3 120px;
-  font-family: var(--serif);
   font-size: 15px;
 }
 </style>

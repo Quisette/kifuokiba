@@ -1,12 +1,11 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>詰将棋 Mate puzzles</h1>
+    <PageHead title="Mates" jp="詰将棋">
       <div class="chips" role="tablist" aria-label="Puzzle source">
         <a class="chip" role="tab" :aria-selected="tab !== 'tsume'" :class="{ on: tab !== 'tsume' }" href="#/puzzles">From my games</a>
         <a class="chip" role="tab" :aria-selected="tab === 'tsume'" :class="{ on: tab === 'tsume' }" href="#/puzzles?tab=tsume">Collections</a>
       </div>
-    </div>
+    </PageHead>
     <TsumeCollections v-if="tab === 'tsume'" />
     <template v-else>
     <div class="head">
@@ -41,6 +40,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
+import PageHead from "../components/PageHead.vue";
 import { api } from "../api";
 import ShogiBoard from "../components/ShogiBoard.vue";
 import TsumeCollections from "../components/TsumeCollections.vue";
@@ -106,7 +106,7 @@ function reveal(p: Puzzle) {
   gap: 16px;
 }
 .card {
-  padding: 12px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -127,9 +127,6 @@ function reveal(p: Puzzle) {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-}
-.small {
-  font-size: 12px;
 }
 label.small {
   display: inline-flex;

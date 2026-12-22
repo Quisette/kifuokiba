@@ -10,7 +10,6 @@
       @mousemove="onHover"
       @mouseleave="hover = null"
     >
-      <rect x="0" y="0" :width="W" :height="H / 2" style="fill: rgb(var(--win-rgb) / 0.04)" />
       <line x1="0" :y1="H / 2" :x2="W" :y2="H / 2" style="stroke: var(--axis)" stroke-width="1" vector-effect="non-scaling-stroke" />
       <line
         v-for="g in gridLines"
@@ -23,13 +22,14 @@
         stroke-width="1"
         vector-effect="non-scaling-stroke"
       />
-      <polygon v-if="areaPts" :points="areaPts" style="fill: var(--win)" fill-opacity="0.2" />
+      <!-- ☗'s share is filled with ink, like the eval bar. -->
+      <polygon v-if="areaPts" :points="areaPts" style="fill: var(--sente)" fill-opacity="0.16" />
       <polyline
         v-for="(seg, i) in segments"
         :key="i"
         :points="seg"
         fill="none"
-        style="stroke: var(--win)"
+        style="stroke: var(--sente)"
         stroke-width="2"
         vector-effect="non-scaling-stroke"
         stroke-linejoin="round"
@@ -39,9 +39,8 @@
         y1="0"
         :x2="x(current)"
         :y2="H"
-        style="stroke: var(--gold)"
-        stroke-width="1.5"
-        stroke-dasharray="4 3"
+        style="stroke: var(--good)"
+        stroke-width="2"
         vector-effect="non-scaling-stroke"
       />
       <line
@@ -69,7 +68,7 @@
         @click.stop="emit('jump', m.ply)"
       ></button>
     </div>
-    <!-- Think time per move, under the graph: ☗ bars gold, ☖ bars grey, 悪手+ red. -->
+    <!-- Think time per move, under the graph: ☗ bars ink, ☖ bars grey, 悪手+ red. -->
     <svg v-if="times.max > 0" class="time" :viewBox="`0 0 ${W} ${TH}`" preserveAspectRatio="none" aria-hidden="true" @click="onClick" @mousemove="onHover" @mouseleave="hover = null">
       <rect
         v-for="b in times.bars"
@@ -80,7 +79,7 @@
         :height="b.h"
         :fill="b.color"
       />
-      <line :x1="x(current)" y1="0" :x2="x(current)" :y2="TH" style="stroke: var(--gold)" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" />
+      <line :x1="x(current)" y1="0" :x2="x(current)" :y2="TH" style="stroke: var(--good)" stroke-width="2" vector-effect="non-scaling-stroke" />
     </svg>
     <div class="axis">
       <span>0</span>
@@ -156,7 +155,7 @@ const times = computed(() => {
         .map((p) => ({
           ply: p.ply,
           h: Math.max(1.5, Math.sqrt(p.elapsed_ms / max) * TH),
-          color: p.level >= 3 ? "var(--loss)" : p.side === "white" ? "var(--side-white)" : "var(--gold)",
+          color: p.level >= 3 ? "var(--bad)" : p.side === "white" ? "var(--line-2)" : "var(--sente)",
         }))
     : [];
   return { max, bars };
@@ -195,7 +194,7 @@ function fmtSec(ms: number) {
 }
 svg {
   width: 100%;
-  height: 150px;
+  height: 120px;
   display: block;
   cursor: crosshair;
 }
@@ -209,7 +208,7 @@ svg.time {
   left: 0;
   right: 0;
   top: 0;
-  height: 150px;
+  height: 120px;
   pointer-events: none;
 }
 .marker {
@@ -224,20 +223,21 @@ svg.time {
   cursor: pointer;
 }
 .marker.l2 {
-  background: var(--gold);
+  background: var(--bg);
+  border-color: var(--bad);
 }
 .marker.l3 {
-  background: var(--loss);
+  background: var(--bad);
 }
 .marker.l4 {
-  background: var(--danger);
+  background: var(--bad);
   width: 13px;
   height: 13px;
 }
 .axis {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 4px;
 }

@@ -79,7 +79,7 @@
         :style="arrow.style"
         :viewBox="arrow.viewBox"
       >
-        <polygon :points="arrow.points" fill="#fe0000" />
+        <polygon :points="arrow.points" style="fill: var(--arrow, #fe0000)" />
       </svg>
       <div
         v-for="arrow in arrows"
@@ -1207,10 +1207,11 @@ const whitePlayerTimeSeverity = computed(() => {
 }
 .player-name {
   background-color: var(--text-bg-color);
+  color: var(--text);
+  font-weight: 700;
   display: flex;
   justify-content: left;
   align-items: center;
-  border: 1px solid black;
   box-sizing: border-box;
 }
 .player-name-text {
@@ -1275,7 +1276,8 @@ const whitePlayerTimeSeverity = computed(() => {
   z-index: 21;
   transform: translate(-50%, -50%);
   background: white;
-  color: #c80000; /* darker than upstream #fe0000 for WCAG AA contrast on white */
+  color: #16171a;
+  border-radius: 3px;
   font-size: 12px;
   font-weight: bold;
   padding: 1px 4px;

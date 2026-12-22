@@ -1,7 +1,6 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>統計 Statistics</h1>
+    <PageHead title="Stats" jp="統計">
       <label class="field">
         Source
         <select v-model="filter.source">
@@ -11,7 +10,7 @@
       </label>
       <label class="field">From <input v-model="filter.dateFrom" type="date" /></label>
       <label class="field">To <input v-model="filter.dateTo" type="date" /></label>
-    </div>
+    </PageHead>
     <div v-if="!s" class="empty">Loading…</div>
     <div v-else-if="!s.gamesWithMySide" class="empty">
       No games where your side is known. Add your player names in <a href="#/settings">Settings</a> ({{ s.gamesInLibrary }} games in the library).
@@ -25,8 +24,106 @@
       </div>
 
       <div class="grid2">
+        <h2 class="wide chapter">Where the points go</h2>
+        <section class="panel box">
+          <div class="cap">Loss by phase (my moves)</div>
+          <table class="grid">
+            <thead><tr><th>Phase</th><th>Avg loss / move</th><th>悪手+</th><th>Moves</th><th v-if="s.thinkTime.length">Avg think</th></tr></thead>
+            <tbody>
+              <tr v-for="p in s.phaseProfile" :key="p.phase">
+                <td>{{ phaseName(p.phase) }}</td>
+                <td>{{ p.avgLoss != null ? p.avgLoss.toFixed(2) : "–" }}</td>
+                <td>{{ p.mistakes }}</td>
+                <td>{{ p.moves }}</td>
+                <td v-if="s.thinkTime.length">{{ p.avgSeconds != null ? p.avgSeconds.toFixed(1) + "s" : "–" }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section v-if="s.moveKinds.total" class="panel box">
+          <div class="cap">Mistakes by kind of move (my moves)</div>
+          <table class="grid">
+            <thead><tr><th>Kind</th><th>Moves</th><th>Avg loss</th><th>悪手+ rate</th></tr></thead>
+            <tbody>
+              <tr v-for="k in s.moveKinds.rows.filter((r) => r.moves)" :key="k.kind" :class="{ worst: k.kind === worstKind }">
+                <td>{{ KIND_NAMES[k.kind] ?? k.kind }}</td>
+                <td :title="`${k.share.toFixed(0)}% of my graded moves`">{{ k.moves }}</td>
+                <td>{{ k.avgLoss != null ? k.avgLoss.toFixed(2) : "–" }}</td>
+                <td>
+                  <span v-if="k.mistakeRate != null" class="rate"><span :style="{ width: Math.min(100, k.mistakeRate * 4) + '%' }"></span></span>
+                  {{ k.mistakeRate != null ? k.mistakeRate.toFixed(1) + "%" : "–" }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="muted small">A move counts under every kind it is, so a capture that gives check is in both rows.<template v-if="worstKind"> Your costliest kind: <b>{{ KIND_NAMES[worstKind] }}</b>.</template></div>
+          <div v-if="s.threats.mistakes" class="small">
+            狙いの見落とし · <b>{{ s.threats.missed }}</b> of your {{ s.threats.mistakes }} 悪手+ ignored a threat the opponent then had as the best reply.
+          </div>
+        </section>
+
+        <section v-if="s.thinkTime.length" class="panel box">
+          <div class="cap">Think time vs mistakes (my moves)</div>
+          <table class="grid">
+            <thead><tr><th>Think time</th><th>Moves</th><th>Avg loss</th><th>悪手+ rate</th></tr></thead>
+            <tbody>
+              <tr v-for="b in s.thinkTime" :key="b.label">
+                <td>{{ b.label }}</td>
+                <td>{{ b.moves }}</td>
+                <td>{{ b.avgLoss != null ? b.avgLoss.toFixed(2) : "–" }}</td>
+                <td>
+                  <span v-if="b.mistakeRate != null" class="rate"><span :style="{ width: Math.min(100, b.mistakeRate * 4) + '%' }"></span></span>
+                  {{ b.mistakeRate != null ? b.mistakeRate.toFixed(1) + "%" : "–" }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section v-if="s.mistakeMap.total" class="panel box">
+          <div class="cap">Where my 疑問手+ land (my side at the bottom)</div>
+          <div class="heat" role="img" :aria-label="`${s.mistakeMap.total} mistakes by destination square`">
+            <span
+              v-for="(n, i) in s.mistakeMap.cells"
+              :key="i"
+              :style="{ background: n ? `rgb(var(--bad-rgb) / ${0.15 + 0.85 * (n / heatMax)})` : 'transparent' }"
+              :title="`${squareName(i)}: ${n}`"
+            >{{ n || "" }}</span>
+          </div>
+          <div class="pieces">
+            <span v-for="p in s.mistakeMap.byPiece" :key="p.piece" class="tag">{{ p.piece }} {{ p.n }}</span>
+          </div>
+        </section>
+
+        <section v-if="s.conversion.winning || s.conversion.losing" class="panel box">
+          <div class="cap">Converting won positions</div>
+          <div class="conv">
+            <div>
+              <div class="stat">{{ pct(s.conversion.conversionRate) }}<small v-if="s.conversion.conversionRate != null">%</small></div>
+              <div class="muted small">won {{ s.conversion.converted }} of {{ s.conversion.winning }} games where I was clearly winning (85%+)</div>
+            </div>
+            <div>
+              <div class="stat">{{ pct(s.conversion.comebackRate) }}<small v-if="s.conversion.comebackRate != null">%</small></div>
+              <div class="muted small">turned round {{ s.conversion.comebacks }} of {{ s.conversion.losing }} games where I was clearly losing</div>
+            </div>
+          </div>
+          <template v-if="s.conversion.blown.length">
+            <div class="cap" style="margin-top: 12px">Games I let slip</div>
+            <ul class="blown">
+              <li v-for="b in s.conversion.blown" :key="b.id">
+                <a :href="`#/game/${b.id}?ply=${b.slipPly}`">{{ b.date ? b.date.slice(0, 10) : "#" + b.id }} vs {{ b.opponent || "?" }}</a>
+                <span class="muted small">peak {{ b.peak }}% · {{ b.slipPly }}手目 {{ b.slipText }} −{{ b.slipLoss }}</span>
+                <a class="btn small" :href="`#/game/${b.id}?ply=${b.slipPly - 1}`" title="Open the position before this move">Before it</a>
+                <a v-if="b.sfen" class="btn small" :href="`#/practice?goal=convert&sfen=${encodeURIComponent(b.sfen)}&back=stats`" title="Play the won position out against the engine">Win it again</a>
+              </li>
+            </ul>
+          </template>
+        </section>
+
+        <h2 class="wide chapter">Over time</h2>
         <section class="panel box wide">
-          <div class="cap">勝率の推移 Win rate, last 20 games rolling</div>
+          <div class="cap">Win rate, last 20 games rolling</div>
           <svg v-if="s.rolling.length > 1" viewBox="0 0 1000 160" preserveAspectRatio="none" class="chart" role="img" aria-label="Rolling win rate">
             <line x1="0" y1="80" x2="1000" y2="80" style="stroke: var(--axis)" vector-effect="non-scaling-stroke" stroke-dasharray="4 4" />
             <polyline :points="rollingPts" fill="none" stroke="var(--win)" stroke-width="2" vector-effect="non-scaling-stroke" />
@@ -36,11 +133,11 @@
         </section>
 
         <section v-if="s.ratingHistory.length || s.rankChanges.length" class="panel box wide">
-          <div class="cap">レーティング Rating and rank</div>
+          <div class="cap">Rating and rank</div>
           <div v-for="(series, si) in s.ratingHistory" :key="series.source" class="rating">
             <div class="small"><b>{{ series.source }}</b> <span class="muted">{{ series.points[0].rating }} → {{ series.points.at(-1)!.rating }} over {{ series.points.length }} games</span></div>
             <svg v-if="series.points.length > 1" viewBox="0 0 1000 100" preserveAspectRatio="none" class="chart short" role="img" :aria-label="`${series.source} rating`">
-              <polyline :points="ratingPts(series.points)" fill="none" :stroke="si % 2 ? 'var(--gold)' : 'var(--win)'" stroke-width="2" vector-effect="non-scaling-stroke" />
+              <polyline :points="ratingPts(series.points)" fill="none" :stroke="si % 2 ? 'var(--accent)' : 'var(--win)'" stroke-width="2" vector-effect="non-scaling-stroke" />
             </svg>
             <div class="axis muted small"><span>{{ series.points[0].date.slice(0, 10) }}</span><span>{{ ratingRange(series.points) }}</span><span>{{ series.points.at(-1)!.date.slice(0, 10) }}</span></div>
           </div>
@@ -69,111 +166,15 @@
           <div v-else class="muted small">Analyse games to see accuracy.</div>
         </section>
 
-        <BarTable title="戦型別 My opening" :rows="s.byOpening" link="opening" />
-        <BarTable title="相手の戦型 Opponent's opening" :rows="s.byOpponentOpening" />
-        <BarTable title="囲い別 My castle" :rows="s.byCastle" link="castle" />
-        <BarTable title="先後 Side" :rows="s.bySide" />
-        <BarTable title="形 Shape" :rows="s.byMatchup" link="matchup" />
-        <BarTable title="持ち時間 Time control" :rows="s.byTimeControl" />
+        <h2 class="wide chapter">Openings, castles and opponents</h2>
+        <BarTable title="My opening" :rows="s.byOpening" link="opening" />
+        <BarTable title="Opponent's opening" :rows="s.byOpponentOpening" />
+        <BarTable title="My castle" :rows="s.byCastle" link="castle" />
+        <BarTable title="Side" :rows="s.bySide" />
+        <BarTable title="Shape" :rows="s.byMatchup" link="matchup" />
+        <BarTable title="Time control" :rows="s.byTimeControl" />
         <BarTable title="Source" :rows="s.bySource" link="source" />
-        <BarTable title="相手 Opponents (2+ games)" :rows="s.byOpponent" link="player" />
-
-        <section class="panel box">
-          <div class="cap">形勢を損ねた局面 Loss by phase (my moves)</div>
-          <table class="grid">
-            <thead><tr><th>Phase</th><th>Avg loss / move</th><th>悪手+</th><th>Moves</th><th v-if="s.thinkTime.length">Avg think</th></tr></thead>
-            <tbody>
-              <tr v-for="p in s.phaseProfile" :key="p.phase">
-                <td>{{ phaseName(p.phase) }}</td>
-                <td>{{ p.avgLoss != null ? p.avgLoss.toFixed(2) : "–" }}</td>
-                <td>{{ p.mistakes }}</td>
-                <td>{{ p.moves }}</td>
-                <td v-if="s.thinkTime.length">{{ p.avgSeconds != null ? p.avgSeconds.toFixed(1) + "s" : "–" }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
-
-        <section v-if="s.mistakeMap.total" class="panel box">
-          <div class="cap">悪手の地図 Where my 疑問手+ land (my side at the bottom)</div>
-          <div class="heat" role="img" :aria-label="`${s.mistakeMap.total} mistakes by destination square`">
-            <span
-              v-for="(n, i) in s.mistakeMap.cells"
-              :key="i"
-              :style="{ background: n ? `rgb(var(--loss-rgb) / ${0.15 + 0.85 * (n / heatMax)})` : 'transparent' }"
-              :title="`${squareName(i)}: ${n}`"
-            >{{ n || "" }}</span>
-          </div>
-          <div class="pieces">
-            <span v-for="p in s.mistakeMap.byPiece" :key="p.piece" class="tag">{{ p.piece }} {{ p.n }}</span>
-          </div>
-        </section>
-
-        <section v-if="s.conversion.winning || s.conversion.losing" class="panel box">
-          <div class="cap">勝ち切る力 Converting won positions</div>
-          <div class="conv">
-            <div>
-              <div class="stat">{{ pct(s.conversion.conversionRate) }}<small v-if="s.conversion.conversionRate != null">%</small></div>
-              <div class="muted small">won {{ s.conversion.converted }} of {{ s.conversion.winning }} games where I was clearly winning (85%+)</div>
-            </div>
-            <div>
-              <div class="stat">{{ pct(s.conversion.comebackRate) }}<small v-if="s.conversion.comebackRate != null">%</small></div>
-              <div class="muted small">turned round {{ s.conversion.comebacks }} of {{ s.conversion.losing }} games where I was clearly losing</div>
-            </div>
-          </div>
-          <template v-if="s.conversion.blown.length">
-            <div class="cap" style="margin-top: 12px">Games I let slip</div>
-            <ul class="blown">
-              <li v-for="b in s.conversion.blown" :key="b.id">
-                <a :href="`#/game/${b.id}?ply=${b.slipPly}`">{{ b.date ? b.date.slice(0, 10) : "#" + b.id }} vs {{ b.opponent || "?" }}</a>
-                <span class="muted small">peak {{ b.peak }}% · {{ b.slipPly }}手目 {{ b.slipText }} −{{ b.slipLoss }}</span>
-                <a class="btn small" :href="`#/game/${b.id}?ply=${b.slipPly - 1}`" title="Open the position before this move">Before it</a>
-                <a v-if="b.sfen" class="btn small" :href="`#/practice?goal=convert&sfen=${encodeURIComponent(b.sfen)}&back=stats`" title="Play the won position out against the engine">Win it again</a>
-              </li>
-            </ul>
-          </template>
-        </section>
-
-        <section v-if="s.moveKinds.total" class="panel box">
-          <div class="cap">指し手の種類 Mistakes by kind of move (my moves)</div>
-          <table class="grid">
-            <thead><tr><th>Kind</th><th>Moves</th><th>Avg loss</th><th>悪手+ rate</th></tr></thead>
-            <tbody>
-              <tr v-for="k in s.moveKinds.rows.filter((r) => r.moves)" :key="k.kind" :class="{ worst: k.kind === worstKind }">
-                <td>{{ KIND_NAMES[k.kind] ?? k.kind }}</td>
-                <td :title="`${k.share.toFixed(0)}% of my graded moves`">{{ k.moves }}</td>
-                <td>{{ k.avgLoss != null ? k.avgLoss.toFixed(2) : "–" }}</td>
-                <td>
-                  <span v-if="k.mistakeRate != null" class="rate"><span :style="{ width: Math.min(100, k.mistakeRate * 4) + '%' }"></span></span>
-                  {{ k.mistakeRate != null ? k.mistakeRate.toFixed(1) + "%" : "–" }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="muted small">A move counts under every kind it is, so a capture that gives check is in both rows.<template v-if="worstKind"> Your costliest kind: <b>{{ KIND_NAMES[worstKind] }}</b>.</template></div>
-          <div v-if="s.threats.mistakes" class="small">
-            狙いの見落とし · <b>{{ s.threats.missed }}</b> of your {{ s.threats.mistakes }} 悪手+ ignored a threat the opponent then had as the best reply.
-          </div>
-        </section>
-
-        <section v-if="s.thinkTime.length" class="panel box">
-          <div class="cap">考慮時間 Think time vs mistakes (my moves)</div>
-          <table class="grid">
-            <thead><tr><th>Think time</th><th>Moves</th><th>Avg loss</th><th>悪手+ rate</th></tr></thead>
-            <tbody>
-              <tr v-for="b in s.thinkTime" :key="b.label">
-                <td>{{ b.label }}</td>
-                <td>{{ b.moves }}</td>
-                <td>{{ b.avgLoss != null ? b.avgLoss.toFixed(2) : "–" }}</td>
-                <td>
-                  <span v-if="b.mistakeRate != null" class="rate"><span :style="{ width: Math.min(100, b.mistakeRate * 4) + '%' }"></span></span>
-                  {{ b.mistakeRate != null ? b.mistakeRate.toFixed(1) + "%" : "–" }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
-
+        <BarTable title="Opponents (2+ games)" :rows="s.byOpponent" link="player" />
         <section class="panel box wide">
           <div class="cap">Matchups: my opening (rows) vs theirs (columns), win %</div>
           <div class="scroll-x">
@@ -202,6 +203,7 @@
 
 <script setup lang="ts">
 import { computed, defineComponent, h, onMounted, reactive, ref, watch } from "vue";
+import PageHead from "../components/PageHead.vue";
 import { api, qs } from "../api";
 
 type Row = { name: string; games: number; wins: number; losses: number; draws: number; winRate: number | null };
@@ -288,7 +290,7 @@ const cellTitle = (c?: Cell) => (c ? `${c.wins}勝 ${c.losses}敗` : "");
 const cellStyle = (c?: Cell) => {
   if (!c || c.winRate == null) return {};
   const a = Math.min(0.55, 0.12 + c.games * 0.05);
-  return { background: c.winRate >= 50 ? `rgb(var(--win-rgb) / ${a})` : `rgb(var(--loss-rgb) / ${a})` };
+  return { background: c.winRate >= 50 ? `rgb(var(--good-rgb) / ${a})` : `rgb(var(--bad-rgb) / ${a})` };
 };
 
 const BarTable = defineComponent({
@@ -306,7 +308,7 @@ const BarTable = defineComponent({
                   : h("span", { class: "bar-label" }, r.name),
                 h("span", { class: "bar" }, [
                   h("span", { style: { width: (r.wins / max) * 100 + "%", background: "var(--win)" } }),
-                  h("span", { style: { width: (r.losses / max) * 100 + "%", background: "var(--loss)" } }),
+                  h("span", { style: { width: (r.losses / max) * 100 + "%", background: "var(--lost)" } }),
                 ]),
                 h("span", { class: "num" }, `${r.winRate != null ? Math.round(r.winRate) + "%" : "–"} · ${r.games}`),
               ]),
@@ -357,7 +359,7 @@ const BarTable = defineComponent({
   text-decoration: none;
 }
 tr.worst td:first-child {
-  color: var(--loss);
+  color: var(--bad);
   font-weight: 600;
 }
 .rate {
@@ -373,45 +375,35 @@ tr.worst td:first-child {
 .rate span {
   display: block;
   height: 100%;
-  background: var(--loss);
-}
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 18px;
-  align-items: flex-end;
-  margin-bottom: 16px;
-}
-.head h1 {
-  margin-right: auto;
+  background: var(--bad);
 }
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 1px;
-  background: var(--line);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-  margin-bottom: 20px;
+  gap: 24px;
+  border-top: 2px solid var(--accent);
 }
 .tile {
-  background: var(--bg);
-  padding: 14px 18px;
+  padding: 12px 0 0;
 }
-.small {
-  font-size: 12px;
+.chapter {
+  margin-top: 26px;
+  font-size: 24px;
 }
 .grid2 {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
+  gap: 28px 36px;
 }
 .wide {
   grid-column: 1 / -1;
 }
+section.box {
+  overflow-x: auto;
+}
 :deep(.box) {
-  padding: 14px 16px;
+  min-width: 0;
+  padding: 12px 0 0;
 }
 .chart {
   width: 100%;
@@ -439,7 +431,7 @@ tr.worst td:first-child {
   background: var(--win);
 }
 .dot.loss {
-  background: var(--loss);
+  background: var(--lost);
 }
 .dot.draw,
 .dot.none {
@@ -450,8 +442,7 @@ tr.worst td:first-child {
   grid-template-columns: 120px minmax(0, 1fr) 70px;
   gap: 8px;
   align-items: center;
-  font-size: 12px;
-  margin-bottom: 7px;
+  margin-bottom: 6px;
 }
 :deep(.bar-label) {
   overflow: hidden;

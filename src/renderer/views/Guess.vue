@@ -1,10 +1,9 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>次の一手 Guess the move</h1>
-      <span v-if="game" class="muted">{{ game.black }} vs {{ game.white }} · you guess {{ sideMark(side) }}'s moves</span>
-      <a v-if="game" class="btn small" :href="`#/game/${game.id}?ply=${idx}`">← Back to the game</a>
-    </div>
+    <PageHead title="Guess the move" jp="次の一手">
+      <template #sub><template v-if="game">{{ game.black }} vs {{ game.white }} · you guess {{ sideMark(side) }}'s moves</template></template>
+      <a v-if="game" class="btn small" :href="`#/game/${game.id}?ply=${idx}`">Back to the game</a>
+    </PageHead>
     <div v-if="loadError" class="empty">{{ loadError }}</div>
     <div v-else-if="game" class="layout">
       <div>
@@ -82,6 +81,7 @@
 // Replay a game and guess the moves of one side. Each guess goes to
 // /api/games/:id/guess, which grades it like a played move.
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import PageHead from "../components/PageHead.vue";
 import { api, sideMark, toast, type GameDetail } from "../api";
 import { route } from "../router";
 import ShogiBoard from "../components/ShogiBoard.vue";
@@ -237,17 +237,10 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 36px;
   align-items: start;
 }
 @media (max-width: 1000px) {
@@ -261,14 +254,10 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   gap: 16px;
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.status {
-  font-family: var(--serif);
-  font-size: 20px;
 }
 .result {
   display: flex;
@@ -289,11 +278,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   color: var(--muted);
 }
 .move {
-  font-family: var(--serif);
   font-size: 18px;
-}
-.verdict {
-  font-size: 13px;
 }
 .row {
   display: flex;
@@ -310,11 +295,10 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   flex-direction: column;
 }
 .score b {
-  font-family: var(--serif);
   font-size: 22px;
 }
 .score span {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .log {
@@ -322,7 +306,6 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   margin: 0;
   padding: 0;
   columns: 2 160px;
-  font-family: var(--serif);
   font-size: 14px;
 }
 .linkish {

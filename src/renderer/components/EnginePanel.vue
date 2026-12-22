@@ -1,6 +1,5 @@
 <template>
-  <div class="panel box">
-    <div class="cap">検討 Engine {{ engineName ? "· " + engineName : "" }}</div>
+  <div class="box">
     <template v-if="ply.score !== null || ply.mate !== null">
       <div class="big">
         <span class="serif">{{ moverWin }}%</span>
@@ -39,6 +38,7 @@
       <template v-else-if="mateResult.status === 'timeout'">Ran out of time ({{ MATE_SECONDS }}s) without an answer.</template>
       <template v-else>This engine has no mate search.</template>
     </div>
+    <div v-if="engineName" class="muted small">Analysed by {{ engineName }}</div>
   </div>
 </template>
 
@@ -126,7 +126,7 @@ onUnmounted(stopCandidates);
 
 <style scoped>
 .box {
-  padding: 12px 14px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -152,7 +152,7 @@ onUnmounted(stopCandidates);
 }
 .missed-threat {
   font-size: 13px;
-  color: var(--loss);
+  color: var(--bad);
 }
 .pv {
   font-size: 13px;
@@ -175,6 +175,6 @@ onUnmounted(stopCandidates);
   background: var(--panel-2);
 }
 .mate-result.mate {
-  border: 1px solid var(--loss);
+  border: 1px solid var(--bad);
 }
 </style>

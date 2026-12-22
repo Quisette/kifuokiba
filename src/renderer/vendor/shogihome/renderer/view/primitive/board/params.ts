@@ -18,8 +18,8 @@ export const boardParams = {
   leftLabelPadding: 16.0,
   highlight: {
     selected: { "background-color": "#0088ff", opacity: "0.8" },
-    lastMoveTo: { "background-color": "#44cc44", opacity: "0.8" },
-    lastMoveFrom: { "background-color": "#44cc44", opacity: "0.4" },
+    lastMoveTo: { "background-color": "#f2a33a", opacity: "0.75" },
+    lastMoveFrom: { "background-color": "#f2a33a", opacity: "0.35" },
   },
   movableMarker: {
     size: 20,

@@ -109,11 +109,35 @@ try {
     }
   };
 
+  // Click a square of the board on the page; `flipped` when white sits at the bottom.
+  const clickSquare = async (file, rank, flipped = false) => {
+    const pt = await page.evaluate(([f, r]) => {
+      const cells = [...document.querySelectorAll(".board.operation > div")].map((d) => d.getBoundingClientRect()).filter((b) => b.width > 0);
+      const xs = [...new Set(cells.map((b) => Math.round(b.left)))].sort((a, b) => a - b);
+      const ys = [...new Set(cells.map((b) => Math.round(b.top)))].sort((a, b) => a - b);
+      const w = cells[0].width, h = cells[0].height;
+      return { x: xs[9 - f] + w / 2, y: ys[r - 1] + h / 2 };
+    }, flipped ? [10 - file, 10 - rank] : [file, rank]);
+    await page.mouse.click(pt.x, pt.y);
+    await page.waitForTimeout(150);
+  };
+
   await page.goto(base + "/#/");
-  await page.waitForSelector(".tiles");
+  await page.waitForSelector(".recent");
   await page.waitForTimeout(300);
-  await shot("01-dashboard");
-  check((await page.textContent(".tiles")).includes(String(games.length)), "dashboard shows game count");
+  await shot("01-today");
+  check((await page.textContent(".rhead")).includes(`All ${games.length} games`) && (await page.$$(".gc .spark")).length === games.length, "Today lists the games with their eval curves");
+  if (cards.length) check((await page.$$(".puzzle .board img.piece-image")).length >= 2, "Today opens on a due card's position");
+
+  // Today's board answers the card: play a pawn move there and land on the card, answered.
+  if (cards.length) {
+    const flipped = cards[0].side === "white";
+    await clickSquare(...(flipped ? [9, 3] : [1, 7]), flipped);
+    await clickSquare(...(flipped ? [9, 4] : [1, 6]), flipped);
+    await page.waitForFunction(() => location.hash.startsWith("#/review?card="));
+    await page.waitForSelector(".grades", { timeout: 20000 });
+    check(true, "a move on Today's board answers the card");
+  }
 
   await page.goto(base + "/#/library");
   await page.waitForSelector("table.grid tbody tr");
@@ -146,10 +170,13 @@ try {
   await shot("03-game");
   check((await page.textContent(".here")).includes("手目"), "keyboard jumps to a mistake");
 
-  await page.click("summary:has-text('Export')");
-  check((await page.$$(".menu-list a")).length === 4, "export menu lists four formats");
-  await page.click("summary:has-text('Export')");
-  await page.click("text=Write review note");
+  for (const [name, text] of [["This game", "Opening and castles"], ["Notes", "Notes on this game"], ["Engine", "Candidate moves"]]) {
+    await page.click(`[role=tab]:has-text('${name}')`);
+    check(await page.isVisible(`.side-col >> text=${text}`), `the ${name} tab shows its panel`);
+  }
+  await page.click("summary:has-text('More')");
+  check((await page.$$(".menu-list a[download]")).length === 4, "the More menu exports four formats");
+  await page.click("button:has-text('Write review note')");
   await page.waitForURL(/#\/notes\/\d+/);
   await page.waitForSelector(".board img.piece-image", { timeout: 10000 });
   check((await page.textContent("body")).includes("悪手 Mistakes"), "review note opens in the notebook with boards");
@@ -191,7 +218,7 @@ try {
   await shot("03e-missed-threat");
   // Leave the game page before deleting it, or its live refresh asks for the deleted game.
   await page.goto(base + "/#/");
-  await page.waitForSelector(".tiles");
+  await page.waitForSelector(".recent");
   await api("DELETE", `/api/games/${threatId}`);
 
   await page.goto(base + "/#/review");
@@ -212,15 +239,15 @@ try {
     }
     await page.goto(base + "/#/");
     await page.waitForSelector(".cal .day.l1");
-    check((await page.textContent(".streak")).includes("1 day in a row"), "dashboard shows the review streak");
-    await shot("04b-dashboard-streak");
+    check((await page.textContent(".streak")).includes("1 day in a row"), "Today shows the review streak");
+    await shot("04b-today-streak");
   }
 
   if (cards.length) {
     // Build a deck from the cards against one opponent and save it.
     await page.goto(base + "/#/review");
-    await page.waitForSelector(".head select");
-    await page.selectOption(".head select >> nth=0", "custom");
+    await page.waitForSelector(".page-head select");
+    await page.selectOption(".page-head select >> nth=0", "custom");
     await page.waitForSelector(".builder");
     const oppOption = await page.$eval(".builder select >> nth=1", (el) => [...el.options].find((o) => o.value)?.value ?? "");
     check(!!oppOption, "the deck builder offers the opponents that have cards");
@@ -228,7 +255,7 @@ try {
     await page.fill(".builder input", "e2e deck");
     await page.click("button:has-text('Save as deck')");
     await page.waitForSelector("button:has-text('Delete deck')");
-    check((await page.$$eval(".head select >> nth=0 >> option", (os) => os.map((o) => o.textContent))).some((t) => t?.startsWith("e2e deck")), "a saved deck appears in the deck menu");
+    check((await page.$$eval(".page-head select >> nth=0 >> option", (os) => os.map((o) => o.textContent))).some((t) => t?.startsWith("e2e deck")), "a saved deck appears in the deck menu");
     await shot("04c-review-deck");
   }
 
@@ -272,7 +299,7 @@ try {
   // Study board: open the worst game's line from the game view, let the engine look, play its move.
   await page.goto(base + `/#/game/${worst.id}`);
   await page.waitForSelector(".moves li");
-  await page.click("a:has-text('Study board')");
+  await page.click(".actions a:has-text('Study board')");
   await page.waitForURL(/#\/board\?/);
   await page.waitForSelector(".moves li");
   check((await page.$$(".moves li")).length === worst.move_count + 1, "study board opens with the game's line");
@@ -313,7 +340,7 @@ try {
   check((await api("GET", `/api/games/${savedId}`)).plies.length === 2, "a study board line saves as a game");
   // Leave the game page first, or its live refresh asks for the deleted game.
   await page.goto(base + "/#/");
-  await page.waitForSelector(".tiles");
+  await page.waitForSelector(".recent");
   await api("DELETE", `/api/games/${savedId}`);
 
   const p = await api("POST", "/api/pages", {
@@ -335,17 +362,6 @@ try {
   await page.goto(base + "/#/record");
   await page.waitForSelector(".board.operation", { state: "attached" });
   await page.waitForTimeout(400);
-  const clickSquare = async (file, rank) => {
-    const pt = await page.evaluate(([f, r]) => {
-      const cells = [...document.querySelectorAll(".board.operation > div")].map((d) => d.getBoundingClientRect()).filter((b) => b.width > 0);
-      const xs = [...new Set(cells.map((b) => Math.round(b.left)))].sort((a, b) => a - b);
-      const ys = [...new Set(cells.map((b) => Math.round(b.top)))].sort((a, b) => a - b);
-      const w = cells[0].width, h = cells[0].height;
-      return { x: xs[9 - f] + w / 2, y: ys[r - 1] + h / 2 };
-    }, [file, rank]);
-    await page.mouse.click(pt.x, pt.y);
-    await page.waitForTimeout(150);
-  };
   await clickSquare(7, 7);
   await clickSquare(7, 6);
   await clickSquare(3, 3);
@@ -592,7 +608,7 @@ try {
     await page.waitForFunction(() => location.hash === "#/review");
     await page.waitForTimeout(400);
     const navText = await page.textContent("nav");
-    check(!navText.includes("Settings") && navText.includes("Review"), "phone link opens the review page");
+    check(!navText.includes("Settings") && navText.includes("Mistake cards"), "phone link opens the review page");
     await shot("09b-phone-review");
   }
   await api("PUT", "/api/lan", { enabled: false });
@@ -605,17 +621,20 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
   check((await page.evaluate(() => localStorage.getItem("kifu.theme"))) === "light", "the light theme is chosen and saved on this device");
   for (const [hash, ready, name] of [
-    ["/#/", ".tiles", "10-light-dashboard"],
+    ["/#/", ".recent", "10-light-today"],
     [`/#/game/${worst.id}`, ".moves li", "10-light-game"],
     ["/#/stats", ".tiles", "10-light-stats"],
-    ["/#/review", ".head select", "10-light-review"],
+    ["/#/review", ".page-head select", "10-light-review"],
+    ["/#/board", ".moves li", "10-light-board"],
+    ["/#/library", "table.grid tbody tr", "10-light-library"],
+    ["/#/settings", "form", "10-light-settings"],
   ]) {
     await page.goto(base + hash);
     await page.waitForSelector(ready);
     await page.waitForTimeout(400);
     await shot(name);
   }
-  check((await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === "rgb(246, 240, 228)", "the light theme survives a reload");
+  check((await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === "rgb(255, 255, 255)", "the light theme survives a reload");
   await page.evaluate(() => localStorage.removeItem("kifu.theme"));
 
   for (const [id, e] of a11y) console.log(`a11y ${e.impact} ${id}: ${e.help} [${[...e.pages].join(", ")}] e.g. ${[...e.targets].slice(0, 3).join(" | ")}`);

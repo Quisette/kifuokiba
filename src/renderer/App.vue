@@ -1,25 +1,39 @@
 <template>
-  <header class="top">
-    <a href="#/" class="brand">
-      <span class="koma-logo">譜</span>
-      <span class="serif">棋譜帖</span>
+  <div class="app">
+  <aside class="sidebar" :class="{ open: moreOpen }">
+    <a href="#/" class="brand" aria-label="棋譜帖 Kifu Study, home">
+      <span class="koma-logo" aria-hidden="true">譜</span>
+      <span class="word">棋譜帖</span>
     </a>
     <nav aria-label="Main">
-      <a v-for="n in nav" :key="n.name" :href="`#/${n.name}`" :class="{ on: active(n.name) }">{{ n.label }}</a>
+      <div v-for="g in nav" :key="g.title" class="group">
+        <div v-if="g.title" class="gtitle">{{ g.title }}</div>
+        <a v-for="n in g.items" :key="n.name" :href="`#/${n.name}`" :class="{ on: active === n.name, tab: n.tab }" :aria-current="active === n.name ? 'page' : undefined" :title="n.label" @click="moreOpen = false">
+          <span class="glyph" lang="ja" aria-hidden="true">{{ n.glyph }}</span>
+          <span class="label">{{ n.label }}</span>
+          <span v-if="n.name === 'review' && due > 0" class="count" :title="`${due} due`">{{ due }}</span>
+        </a>
+      </div>
+      <button type="button" class="more tab" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">
+        <span class="glyph" aria-hidden="true">他</span>
+        <span class="label">More</span>
+      </button>
     </nav>
-    <div class="right">
-      <a v-if="live.analysis?.running" href="#/library?analysed=no" class="analysis-pill" :title="live.analysis.engineName">
-        <span class="dot"></span>
-        <template v-if="live.analysis.current?.verifying">確認中 {{ live.analysis.current.verifying.done + 1 }}/{{ live.analysis.current.verifying.total }}</template>
-        <template v-else>分析中 {{ live.analysis.current ? `${live.analysis.current.ply}/${live.analysis.current.total}` : "" }}</template>
-        <span class="muted">· {{ live.analysis.queued.length }} queued</span>
+    <div class="foot">
+      <a v-if="live.analysis?.running" href="#/library?analysed=no" class="engine" :title="live.analysis.engineName">
+        <span class="pulse"></span>
+        <span class="label">
+          <template v-if="live.analysis.current?.verifying">Checking {{ live.analysis.current.verifying.done + 1 }}/{{ live.analysis.current.verifying.total }}</template>
+          <template v-else>Analysing {{ live.analysis.current ? `${live.analysis.current.ply}/${live.analysis.current.total}` : "" }}</template>
+          <span class="muted"> · {{ live.analysis.queued.length }} queued</span>
+        </span>
       </a>
-      <span v-else-if="live.analysis?.error" class="analysis-pill err" :title="live.analysis.error">Engine error</span>
-      <a href="#/review" class="btn small" :class="{ on: due > 0 }">復習 {{ due }}</a>
+      <span v-else-if="live.analysis?.error" class="engine err" :title="live.analysis.error"><span class="label">Engine error</span></span>
+      <button type="button" class="help-btn" title="Keyboard shortcuts (?)" @click="helpDialog?.showModal()"><span class="glyph" aria-hidden="true">?</span><span class="label">Shortcuts</span></button>
     </div>
-  </header>
+  </aside>
   <main>
-    <Dashboard v-if="route.name === 'home'" />
+    <Today v-if="route.name === 'home'" />
     <Library v-else-if="route.name === 'library'" />
     <Game v-else-if="route.name === 'game'" :key="route.params[0]" :id="Number(route.params[0])" />
     <Review v-else-if="route.name === 'review'" />
@@ -37,9 +51,10 @@
     <Settings v-else-if="route.name === 'settings'" />
     <div v-else class="page"><div class="empty">Page not found. <a href="#/">Home</a></div></div>
   </main>
+  </div>
   <div v-if="live.toast" class="toast" role="status">{{ live.toast }}</div>
-  <dialog ref="helpDialog" class="help panel" aria-labelledby="help-title" @click.self="helpDialog?.close()">
-    <h2 id="help-title" class="serif">Keyboard shortcuts</h2>
+  <dialog ref="helpDialog" class="help float" aria-labelledby="help-title" @click.self="helpDialog?.close()">
+    <h2 id="help-title" >Keyboard shortcuts</h2>
     <div v-for="g in shortcuts" :key="g.title" class="help-group">
       <div class="cap">{{ g.title }}</div>
       <div v-for="[k, what] in g.keys" :key="k" class="help-row"><kbd>{{ k }}</kbd><span>{{ what }}</span></div>
@@ -49,10 +64,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { route } from "./router";
 import { api, live, toast } from "./api";
-import Dashboard from "./views/Dashboard.vue";
+import Today from "./views/Today.vue";
 import Library from "./views/Library.vue";
 import Game from "./views/Game.vue";
 import Review from "./views/Review.vue";
@@ -71,17 +86,42 @@ import Settings from "./views/Settings.vue";
 
 // On a phone (phone access), notes and settings can't be changed, so they're left out.
 const remote = !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
-const nav = [
-  { name: "home", label: "ホーム Home" },
-  { name: "library", label: "棋譜庫 Library" },
-  { name: "review", label: "復習 Review" },
-  { name: "stats", label: "統計 Stats" },
-  { name: "explorer", label: "定跡 Explorer" },
-  { name: "board", label: "検討 Board" },
-  { name: "notes", label: "研究 Notes" },
-  { name: "settings", label: "設定 Settings" },
-].filter((n) => !remote || (n.name !== "notes" && n.name !== "settings"));
-const active = (name: string) => route.name === name || (name === "library" && (route.name === "game" || route.name === "record" || route.name === "guess")) || (name === "stats" && route.name === "player") || (name === "review" && (route.name === "puzzles" || route.name === "practice")) || (name === "explorer" && route.name === "repertoire") || (name === "board" && route.name === "drill");
+// Each item's icon is one kanji, like a piece. `tab` items make the bottom bar on phones.
+type NavItem = { name: string; glyph: string; label: string; tab?: boolean };
+const groups: { title: string; items: NavItem[] }[] = [
+  { title: "", items: [{ name: "home", glyph: "今", label: "Today", tab: true }] },
+  {
+    title: "Games",
+    items: [
+      { name: "library", glyph: "譜", label: "Library", tab: true },
+      { name: "explorer", glyph: "樹", label: "Openings" },
+      { name: "stats", glyph: "計", label: "Stats" },
+    ],
+  },
+  {
+    title: "Practice",
+    items: [
+      { name: "review", glyph: "復", label: "Mistake cards", tab: true },
+      { name: "puzzles", glyph: "詰", label: "Mates" },
+      { name: "repertoire", glyph: "定", label: "Opening drill" },
+    ],
+  },
+  {
+    title: "Study",
+    items: [
+      { name: "board", glyph: "検", label: "Study board", tab: true },
+      { name: "notes", glyph: "帖", label: "Notebooks" },
+    ],
+  },
+  { title: "", items: [{ name: "settings", glyph: "設", label: "Settings" }] },
+];
+const nav = groups
+  .map((g) => ({ ...g, items: g.items.filter((n) => !remote || (n.name !== "notes" && n.name !== "settings")) }))
+  .filter((g) => g.items.length);
+// Pages without their own entry light up the one they belong to.
+const PARENT: Record<string, string> = { game: "library", record: "library", guess: "library", player: "stats", practice: "puzzles", drill: "board" };
+const active = computed(() => PARENT[route.name] ?? route.name);
+const moreOpen = ref(false);
 
 const due = ref(0);
 async function refreshDue() {
@@ -165,120 +205,255 @@ watch(() => [live.libraryVersion, route.name], refreshDue);
 </script>
 
 <style scoped>
+.app {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  min-height: 100vh;
+}
+main {
+  min-width: 0;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 10px 12px;
+  background: var(--bg-deep);
+  overflow-y: auto;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 18px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 22px;
+  font-weight: 900;
+}
+.brand:hover {
+  color: var(--text);
+}
+/* The outline of a shogi piece. */
+.koma-logo {
+  width: 32px;
+  height: 36px;
+  flex: none;
+  clip-path: polygon(50% 0, 86% 16%, 100% 100%, 0 100%, 14% 16%);
+  background: var(--bad);
+  color: var(--on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 5px;
+  font-size: 17px;
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.gtitle {
+  padding: 0 8px 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+nav a,
+.more,
+.help-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+nav a:hover,
+.more:hover,
+.help-btn:hover {
+  background: var(--line-soft);
+}
+.glyph {
+  width: 24px;
+  flex: none;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+nav a.on {
+  background: var(--select);
+  color: var(--on-select);
+  font-weight: 700;
+}
+.count {
+  margin-left: auto;
+  min-width: 24px;
+  padding: 0 7px;
+  border-radius: 12px;
+  background: var(--bad);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.more {
+  display: none;
+}
+.foot {
+  margin-top: auto;
+  padding-top: 16px;
+  font-size: 14px;
+}
+.engine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+.engine.err {
+  color: var(--bad);
+}
+.pulse {
+  width: 8px;
+  height: 8px;
+  margin: 0 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--good);
+  animation: pulse 1.2s infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+/* Narrow windows: the kanji alone. */
+@media (max-width: 1100px) and (min-width: 701px) {
+  .app {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .word,
+  .gtitle,
+  .label {
+    display: none;
+  }
+  .brand {
+    padding: 0 4px 18px;
+  }
+  nav a {
+    position: relative;
+  }
+  .count {
+    position: absolute;
+    top: 1px;
+    right: -4px;
+    min-width: 18px;
+    padding: 0 4px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+}
+/* Phones: a bottom bar, and everything else behind More. */
+@media (max-width: 700px) {
+  .app {
+    display: block;
+    padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  }
+  .sidebar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 60;
+    height: auto;
+    max-height: 85vh;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+  }
+  .brand,
+  .gtitle,
+  .foot {
+    display: none;
+  }
+  nav {
+    flex-direction: row;
+    gap: 0;
+  }
+  .group {
+    display: contents;
+  }
+  nav a:not(.tab) {
+    display: none;
+  }
+  .more {
+    display: flex;
+  }
+  nav a,
+  .more {
+    position: relative;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    min-height: 52px;
+    padding: 0 2px;
+    font-size: 12px;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .label {
+    white-space: nowrap;
+  }
+  .count {
+    position: absolute;
+    top: 2px;
+    left: 56%;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .sidebar.open nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .sidebar.open nav a {
+    display: flex;
+  }
+}
 .help {
   color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--edge);
-  border-radius: 10px;
-  padding: 20px 24px;
-  min-width: min(420px, 90vw);
+  padding: 22px 26px;
+  min-width: min(440px, 90vw);
 }
 .help::backdrop {
-  background: rgb(0 0 0 / 55%);
+  background: rgb(0 0 0 / 45%);
 }
 .help h2 {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
 }
 .help-group {
   margin-bottom: 14px;
 }
 .help-row {
   display: grid;
-  grid-template-columns: 110px 1fr;
+  grid-template-columns: 130px 1fr;
   gap: 12px;
-  font-size: 14px;
   padding: 3px 0;
 }
-kbd {
-  font-family: var(--mono, monospace);
-  font-size: 12px;
-  border: 1px solid var(--line-2);
-  border-radius: 4px;
-  padding: 1px 6px;
+.help-row kbd {
   justify-self: start;
-}
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
-  padding: 10px 28px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-deep);
-  position: sticky;
-  top: 0;
-  z-index: 50;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text);
-  text-decoration: none;
-  font-size: 22px;
-  letter-spacing: 0.1em;
-}
-.koma-logo {
-  width: 30px;
-  height: 34px;
-  clip-path: polygon(50% 0, 86% 16%, 100% 100%, 0 100%, 14% 16%);
-  background: var(--gold);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 4px;
-  font-family: var(--serif);
-  font-weight: 900;
-  color: var(--on-accent);
-  font-size: 16px;
-}
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-nav a {
-  padding: 10px 12px;
-  color: var(--text);
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-}
-nav a.on {
-  color: var(--gold-soft);
-  border-bottom-color: var(--gold);
-  font-weight: 600;
-}
-.right {
-  margin-left: auto;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.analysis-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  padding: 6px 10px;
-  border-radius: 14px;
-  border: 1px solid var(--line-2);
-  color: var(--text);
-  text-decoration: none;
-}
-.analysis-pill.err {
-  border-color: var(--loss);
-  color: var(--loss);
-}
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--gold);
-  animation: pulse 1.2s infinite;
-}
-@keyframes pulse {
-  50% {
-    opacity: 0.3;
-  }
 }
 </style>

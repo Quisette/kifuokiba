@@ -1,10 +1,10 @@
 <template>
   <div class="page">
-    <h1 style="margin-bottom: 16px">設定 Settings</h1>
+    <PageHead title="Settings" jp="設定" />
     <div v-if="!s" class="empty">Loading…</div>
     <form v-else class="cols" @submit.prevent="save">
       <section class="panel box">
-        <h3>あなた You</h3>
+        <h3>You</h3>
         <label class="field">
           My player names (one per line; Shogi Wars, 81Dojo, Lishogi, real name…)
           <textarea v-model="names" rows="4" placeholder="Q&#10;quisette"></textarea>
@@ -13,20 +13,20 @@
       </section>
 
       <section class="panel box">
-        <h3>表示 Appearance</h3>
+        <h3>Appearance</h3>
         <label class="field">
           Theme
           <select v-model="theme">
             <option value="system">Follow the system</option>
-            <option value="dark">漆 Dark</option>
-            <option value="light">和紙 Light</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
           </select>
         </label>
         <div class="muted small">Saved on this device only, and applied straight away.</div>
       </section>
 
       <section class="panel box">
-        <h3>対局サイト Online accounts</h3>
+        <h3>Online accounts</h3>
         <label class="field">
           Lishogi username
           <input v-model="s.accounts.lishogi" placeholder="your Lishogi name" autocomplete="off" />
@@ -42,7 +42,7 @@
       </section>
 
       <section class="panel box">
-        <h3>監視フォルダ Watched folders</h3>
+        <h3>Watched folders</h3>
         <label class="field">
           Import kifu saved into these folders (one full path per line; subfolders included)
           <textarea v-model="folders" rows="3" placeholder="/Users/q/Documents/ShogiGUI/kifu&#10;C:\Users\q\Documents\将棋ウォーズ"></textarea>
@@ -55,14 +55,14 @@
       </section>
 
       <section class="panel box">
-        <h3>エンジン Engine</h3>
+        <h3>Engine</h3>
         <label class="field">
           USI engine executable (full path)
           <input v-model="s.engine.path" placeholder="/Applications/YaneuraOu/YaneuraOu_NNUE-normal-clang++-apple-m1" />
         </label>
         <div class="row">
           <button type="button" class="btn" :disabled="!s.engine.path || testing" @click="test">{{ testing ? "Testing…" : "Test engine" }}</button>
-          <span v-if="testResult" :style="{ color: testResult.ok ? 'var(--good)' : 'var(--loss)' }">
+          <span v-if="testResult" :style="{ color: testResult.ok ? 'var(--good)' : 'var(--bad)' }">
             {{ testResult.ok ? `OK: ${testResult.name} (best ${testResult.bestmove})` : testResult.error }}
           </span>
         </div>
@@ -105,7 +105,7 @@
       </section>
 
       <section class="panel box">
-        <h3>セカンドオピニオン Second engine</h3>
+        <h3>Second engine</h3>
         <div class="muted small">Optional. A second USI engine (or the same one with other options) to compare a game's analysis with, from the game view.</div>
         <label class="field">
           USI engine executable (full path)
@@ -113,7 +113,7 @@
         </label>
         <div class="row">
           <button type="button" class="btn" :disabled="!s.engine2.path || testing2" @click="test2">{{ testing2 ? "Testing…" : "Test engine" }}</button>
-          <span v-if="testResult2" :style="{ color: testResult2.ok ? 'var(--good)' : 'var(--loss)' }">
+          <span v-if="testResult2" :style="{ color: testResult2.ok ? 'var(--good)' : 'var(--bad)' }">
             {{ testResult2.ok ? `OK: ${testResult2.name} (best ${testResult2.bestmove})` : testResult2.error }}
           </span>
         </div>
@@ -128,7 +128,7 @@
       </section>
 
       <section class="panel box">
-        <h3>判定 Mistake grading</h3>
+        <h3>Mistake grading</h3>
         <div class="muted small">Win-rate loss thresholds in percentage points, the same defaults as ShogiHome (sigmoid 600).</div>
         <div class="row">
           <label class="field" v-for="(l, i) in ['緩手', '疑問手', '悪手', '大悪手']" :key="l">
@@ -143,7 +143,7 @@
       </section>
 
       <section class="panel box">
-        <h3>カード Cards</h3>
+        <h3>Cards</h3>
         <label class="field">
           Make cards from my
           <select v-model.number="s.cardMinLevel">
@@ -170,7 +170,7 @@
       </section>
 
       <section class="panel box">
-        <h3>保存 Backup</h3>
+        <h3>Backup</h3>
         <div class="muted small">Everything (games, analysis, cards, notes, settings) lives in one SQLite file. Download a copy now and then.</div>
         <div class="row">
           <a class="btn" href="/api/backup" download>Download library backup</a>
@@ -192,7 +192,7 @@
       </section>
 
       <section v-if="lan && !remote" class="panel box">
-        <h3>携帯 Phone access</h3>
+        <h3>Phone access</h3>
         <div class="muted small">
           Review cards, solve puzzles and guess moves from a phone on the same Wi-Fi. The phone needs the link below once; it can't change settings, import or
           delete anything.
@@ -231,6 +231,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { api, live, Settings, toast } from "../api";
+import PageHead from "../components/PageHead.vue";
 import { theme } from "../theme";
 
 const s = ref<Settings | null>(null);
@@ -398,17 +399,13 @@ async function test() {
   cursor: default;
 }
 .opt:hover:not(:disabled) code {
-  color: var(--gold);
+  color: var(--accent);
 }
 .cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-  gap: 16px;
-}
-@media (max-width: 500px) {
-  .cols {
-    grid-template-columns: 1fr;
-  }
+  max-width: 940px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
 }
 .lan {
   display: flex;
@@ -428,11 +425,24 @@ async function test() {
   height: 100%;
 }
 .warn {
-  color: var(--loss);
+  color: var(--bad);
   font-size: 13px;
 }
+/* Each section's name sits in a column of its own, like the labels on a form. */
+@media (min-width: 900px) {
+  .box {
+    position: relative;
+    padding-left: 240px !important;
+  }
+  .box h3 {
+    position: absolute;
+    left: 0;
+    top: 14px;
+    width: 210px;
+  }
+}
 .box {
-  padding: 16px;
+  padding: 14px 0 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -443,16 +453,18 @@ async function test() {
   align-items: flex-end;
   flex-wrap: wrap;
 }
-.small {
-  font-size: 12px;
-}
 .check {
   display: flex;
   gap: 8px;
   align-items: center;
 }
 .save-row {
-  grid-column: 1 / -1;
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 14px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
   display: flex;
   gap: 12px;
   align-items: center;

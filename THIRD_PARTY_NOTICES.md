@@ -11,3 +11,9 @@
 Runtime libraries installed from npm (tsshogi, Vue, marked, encoding-japanese, qrcode, Electron) carry their own licenses in `node_modules`.
 
 No AGPL code is included. The board is ShogiHome's (MIT), not shogi-player's.
+
+## Zen Kaku Gothic New
+
+The app's typeface, bundled through the `@fontsource/zen-kaku-gothic-new` package.
+Copyright 2022 The Zen Project Authors (https://github.com/googlefonts/zen-kakugothic).
+Licensed under the SIL Open Font License 1.1; see [licenses/OFL-ZenKakuGothicNew.txt](licenses/OFL-ZenKakuGothicNew.txt).

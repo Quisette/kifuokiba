@@ -1,48 +1,39 @@
 <template>
   <div v-if="!game" class="page"><div class="empty">{{ error || "Loading…" }}</div></div>
   <div v-else class="page game">
-    <div class="title-row">
-      <div style="min-width: 0">
+    <header class="title-row">
+      <div class="who">
         <h1>
           <span :class="{ me: game.mySide === 'black' }">☗{{ game.black || "先手" }}</span>
-          <span class="muted" style="font-weight: 600"> 対 </span>
+          <span class="vs">対</span>
           <span :class="{ me: game.mySide === 'white' }">☖{{ game.white || "後手" }}</span>
         </h1>
         <div class="muted meta">
-          {{ [game.date, game.event, game.time_control, game.strategy || "—", `${game.move_count}手`].filter(Boolean).join(" · ") }}
+          <span v-if="game.myResult" class="res" :class="game.myResult">{{ resultChar(game.myResult) }}</span>
+          {{ [game.date.slice(0, 10), game.event || game.time_control, game.strategy, `${game.move_count}手`].filter(Boolean).join(" · ") }}
           {{ resultText }}
         </div>
       </div>
-      <div class="tags">
-        <span v-for="t in game.tags" :key="t" class="tag">
-          #{{ t }}
-          <button type="button" class="x" :aria-label="`Remove tag ${t}`" @click="removeTag(t)">×</button>
-        </span>
-        <form @submit.prevent="addTag">
-          <label class="sr-only" for="newtag">New tag</label>
-          <input id="newtag" v-model="newTag" placeholder="＋ tag" class="tag-input" />
-        </form>
-      </div>
       <div class="actions">
+        <button type="button" class="btn" :disabled="cursor === 0 || variation.length > 0" title="A review card from the position before this move" @click="makeCard">Make card</button>
         <button type="button" class="btn" @click="notebookOpen = true">Add to notebook</button>
-        <button type="button" class="btn" :disabled="cursor === 0 || variation.length > 0" @click="makeCard">Make card</button>
-        <button type="button" class="btn" @click="flip = !flip">Flip 反転</button>
-        <a class="btn" :href="boardHref" title="Open this line on a free board to try other moves">Study board</a>
-        <a class="btn" :href="`#/practice?sfen=${encodeURIComponent(cur.sfen)}&back=game/${id}`" title="Play this position out against the engine">Play it out</a>
-        <a class="btn" :href="`#/guess?game=${id}&ply=${cursor}`" title="Replay the game from here and guess each move">Guess the moves</a>
-        <button type="button" class="btn" @click="analyse">{{ game.analysis_status === "done" ? "Re-analyse" : "Analyse" }}</button>
-        <button type="button" class="btn" @click="writeReview">Write review note</button>
+        <a class="btn primary" :href="boardHref" title="Open this line on a free board to try other moves">Study board</a>
         <details class="menu">
-          <summary class="btn">Export ▾</summary>
-          <div class="menu-list panel" @click="closeMenu">
-            <a :href="`/api/games/${id}/export?format=kif`" download>KIF (with evals)</a>
-            <a :href="`/api/games/${id}/export?format=csa`" download>CSA</a>
-            <a :href="`/api/games/${id}/note?portable=1&download=1`" download title="Markdown with :::shogi-view boards for personal-shogi-note">Review note (.mdx)</a>
-            <a :href="diagramHref" download>Diagram of this position (.svg)</a>
+          <summary class="btn" aria-label="More actions">More</summary>
+          <div class="menu-list float" @click="closeMenu">
+            <a :href="`#/practice?sfen=${encodeURIComponent(cur.sfen)}&back=game/${id}`">Play it out against the engine</a>
+            <a :href="`#/guess?game=${id}&ply=${cursor}`">Guess the moves</a>
+            <button type="button" @click="writeReview">Write review note</button>
+            <button type="button" @click="analyse">{{ game.analysis_status === "done" ? "Analyse again" : "Analyse" }}</button>
+            <hr />
+            <a :href="`/api/games/${id}/export?format=kif`" download>Export KIF (with evals)</a>
+            <a :href="`/api/games/${id}/export?format=csa`" download>Export CSA</a>
+            <a :href="`/api/games/${id}/note?portable=1&download=1`" download title="Markdown with :::shogi-view boards for personal-shogi-note">Export review note (.mdx)</a>
+            <a :href="diagramHref" download>Export this position (.svg)</a>
           </div>
         </details>
       </div>
-    </div>
+    </header>
 
     <div class="layout">
       <section class="board-col">
@@ -61,24 +52,25 @@
               :allow-move="true"
               :black-name="game.black || '先手'"
               :white-name="game.white || '後手'"
-              :max-height="560"
+              :max-height="boardMax"
               @move="onBoardMove"
             />
           </div>
         </div>
         <div class="nav">
-          <button type="button" class="btn" aria-label="First move" @click="jump(0)">|◀</button>
-          <button type="button" class="btn" aria-label="Previous move" @click="step(-1)">◀</button>
-          <button type="button" class="btn" aria-label="Next move" @click="step(1)">▶</button>
-          <button type="button" class="btn" aria-label="Last move" @click="jump(game.plies.length - 1)">▶|</button>
-          <button type="button" class="btn" :disabled="!prevMistake" title="Previous mistake ([)" @click="prevMistake && jump(prevMistake)">◀ 悪手</button>
-          <button type="button" class="btn" :disabled="!nextMistake" title="Next mistake (])" @click="nextMistake && jump(nextMistake)">悪手 ▶</button>
           <span class="here serif">
             <template v-if="variation.length">変化 {{ variationText }}</template>
             <template v-else>{{ cursor }}手目 {{ cur.text }}</template>
           </span>
+          <button type="button" class="btn" aria-label="First move" @click="jump(0)">|◀</button>
+          <button type="button" class="btn" aria-label="Previous move" @click="step(-1)">◀</button>
+          <button type="button" class="btn" aria-label="Next move" @click="step(1)">▶</button>
+          <button type="button" class="btn" aria-label="Last move" @click="jump(game.plies.length - 1)">▶|</button>
+          <button type="button" class="btn bad" :disabled="!prevMistake" title="Previous mistake ([)" @click="prevMistake && jump(prevMistake)">◀ 悪手</button>
+          <button type="button" class="btn bad" :disabled="!nextMistake" title="Next mistake (])" @click="nextMistake && jump(nextMistake)">悪手 ▶</button>
+          <button type="button" class="btn" title="Flip the board (f)" @click="flip = !flip">Flip</button>
         </div>
-        <div v-if="variation.length" class="var panel">
+        <div v-if="variation.length" class="var">
           <div v-if="activeBranch" class="branch-note">
             <b>変化 from the file</b>: {{ activeBranch.texts.join(" ") }}
             <div v-if="activeBranch.comment" class="muted">{{ activeBranch.comment }}</div>
@@ -93,10 +85,20 @@
             <button type="button" class="btn small" @click="variation = []">Back to game</button>
           </div>
         </div>
+        <div class="graph">
+          <div class="graph-head">
+            <span class="muted small">Winning chances, ☗ above the line. Click to jump.</span>
+            <span class="row">
+              <button type="button" class="btn small" :class="{ on: mode === 'winrate' }" @click="mode = 'winrate'">Win %</button>
+              <button type="button" class="btn small" :class="{ on: mode === 'cp' }" @click="mode = 'cp'">Eval</button>
+            </span>
+          </div>
+          <EvalGraph :plies="game.plies" :current="cursor" :mode="mode" @jump="jump" />
+          <div v-if="!hasEvals" class="muted" style="font-size: 12px">No evaluations yet. Analyse the game, or import a kifu that already has eval comments.</div>
+        </div>
       </section>
 
       <section class="panel moves-col">
-        <div class="cap" style="padding: 12px 14px 6px">棋譜 Moves</div>
         <ol ref="moveList" class="moves" tabindex="0" aria-label="棋譜 Moves">
           <li
             v-for="p in game.plies"
@@ -140,16 +142,20 @@
           </button>
         </div>
         <div class="comment">
-          <label class="cap" for="cmt">コメント Comment · move {{ cursor }}</label>
+          <label class="cap" for="cmt">Comment on move {{ cursor }}</label>
           <textarea id="cmt" v-model="commentDraft" rows="3" placeholder="Your note on this move (saved into the KIF)…" @blur="saveComment"></textarea>
         </div>
       </section>
 
       <section class="side-col">
-        <EnginePanel :ply="cur" :next="next" :engine-name="game.analysis_engine" @lines="(l) => (multi = l)" @threat="(a) => (threat = a)" />
+        <div class="tabs" role="tablist" aria-label="Side panel">
+          <button v-for="t in TABS" :key="t.key" type="button" role="tab" :aria-selected="tab === t.key" :class="{ on: tab === t.key }" @click="tab = t.key">{{ t.label }}</button>
+        </div>
+        <EnginePanel v-show="tab === 'engine'" :ply="cur" :next="next" :engine-name="game.analysis_engine" @lines="(l) => (multi = l)" @threat="(a) => (threat = a)" />
+        <SecondOpinion v-show="tab === 'engine'" :game-id="id" @jump="jump" />
 
-        <div class="panel box">
-          <div class="cap">この局 Game summary</div>
+        <div v-show="tab === 'game'" class="box">
+          <h3>Summary</h3>
           <div class="sum">
             <div><span class="muted">Accuracy</span> ☗ {{ fmtPct(game.accuracy_black) }} · ☖ {{ fmtPct(game.accuracy_white) }}</div>
             <div><span class="muted">悪手+</span> ☗ {{ mistakeCount("black") }} · ☖ {{ mistakeCount("white") }}</div>
@@ -169,12 +175,10 @@
           </div>
         </div>
 
-        <SecondOpinion :game-id="id" @jump="jump" />
-
-        <div class="panel box">
-          <div class="cap">戦型・囲い Opening and castles</div>
+        <div v-show="tab === 'game'" class="panel box">
+          <h3>Opening and castles</h3>
           <div class="sum">
-            <div v-if="game.classification.opening"><span class="muted">戦型</span> {{ game.classification.opening.name }} ({{ game.classification.opening.ply }}手)</div>
+            <div v-if="game.classification.opening">{{ game.classification.opening.name }} ({{ game.classification.opening.ply }}手)</div>
             <div v-for="s in sides" :key="s">
               <span class="muted">{{ s === "black" ? "☗" : "☖" }}</span>
               {{ game.classification.sideOpening[s]?.name ?? game.classification.style[s] }}
@@ -187,22 +191,38 @@
           </div>
         </div>
 
-        <div class="panel box">
-          <label class="cap" for="gnotes">メモ Game notes</label>
-          <textarea id="gnotes" v-model="notesDraft" rows="3" placeholder="What did you learn from this game?" @blur="saveNotes"></textarea>
-          <a :href="`#/player/${encodeURIComponent(game.opponent || '')}`" v-if="game.opponent" style="font-size: 12px">My record vs {{ game.opponent }} →</a>
-          <a href="#" style="font-size: 12px; margin-left: 10px" @click.prevent="findPosition">Other games with this position →</a>
-          <a :href="explorerLink" style="font-size: 12px; margin-left: 10px">Explore from here →</a>
+        <div v-show="tab === 'notes'" class="box">
+          <label for="gnotes"><h3>Notes on this game</h3></label>
+          <textarea id="gnotes" v-model="notesDraft" rows="7" placeholder="What did you learn from this game?" @blur="saveNotes"></textarea>
+        </div>
+        <div v-show="tab === 'notes'" class="panel box">
+          <h3>Tags</h3>
+          <div class="tags">
+            <span v-for="t in game.tags" :key="t" class="tag">
+              #{{ t }}
+              <button type="button" class="x" :aria-label="`Remove tag ${t}`" @click="removeTag(t)">×</button>
+            </span>
+            <form @submit.prevent="addTag">
+              <label class="sr-only" for="newtag">New tag</label>
+              <input id="newtag" v-model="newTag" placeholder="Add a tag" class="tag-input" />
+            </form>
+          </div>
+        </div>
+        <div v-show="tab === 'game'" class="panel box links">
+          <h3>From here</h3>
+          <a v-if="game.opponent" :href="`#/player/${encodeURIComponent(game.opponent || '')}`">My record against {{ game.opponent }}</a>
+          <a href="#" @click.prevent="findPosition">Other games with this position</a>
           <div v-if="posHits" class="hits">
             <div v-if="!posHits.length" class="muted">No other games reached it.</div>
             <a v-for="h in posHits" :key="h.gameId" :href="`#/game/${h.gameId}`" class="tag">#{{ h.gameId }} {{ h.game.black }} vs {{ h.game.white }} ({{ h.ply }}手)</a>
           </div>
+          <a :href="explorerLink">This position in my openings</a>
         </div>
 
-        <div v-if="similar.length" class="panel box">
-          <div class="cap">似た対局 Similar games</div>
+        <div v-if="similar.length" v-show="tab === 'game'" class="panel box">
+          <h3>Similar games</h3>
           <a v-for="g in similar" :key="g.id" :href="`#/game/${g.id}`" class="similar">
-            <span class="res" :class="g.myResult || 'none'" style="width: 22px; height: 22px; font-size: 12px">{{ resultChar(g.myResult) }}</span>
+            <span class="res" :class="g.myResult || 'none'">{{ resultChar(g.myResult) }}</span>
             <span>{{ g.date.slice(0, 10) }}</span>
             <span class="muted">vs {{ g.opponent }}</span>
             <span class="muted">{{ g.strategy }}</span>
@@ -211,17 +231,6 @@
       </section>
     </div>
 
-    <section class="panel graph">
-      <div class="graph-head">
-        <span class="cap">形勢グラフ · click to jump · ☗ above</span>
-        <span class="row">
-          <button type="button" class="btn small" :class="{ on: mode === 'winrate' }" @click="mode = 'winrate'">勝率 Win %</button>
-          <button type="button" class="btn small" :class="{ on: mode === 'cp' }" @click="mode = 'cp'">評価値 cp</button>
-        </span>
-      </div>
-      <EvalGraph :plies="game.plies" :current="cursor" :mode="mode" @jump="jump" />
-      <div v-if="!hasEvals" class="muted" style="font-size: 12px">No evaluations yet. Analyse the game, or import a kifu that already has eval comments.</div>
-    </section>
 
     <AddToNotebook
       v-if="notebookOpen"
@@ -257,6 +266,14 @@ const explorerLink = computed(() => {
   if (game.value.mySide) p.set("side", game.value.mySide);
   return "#/explorer?" + p.toString();
 });
+// The board, the move buttons and the eval graph fit one screen together.
+const boardMax = Math.max(360, Math.min(660, window.innerHeight - 400));
+const TABS = [
+  { key: "engine", label: "Engine" },
+  { key: "game", label: "This game" },
+  { key: "notes", label: "Notes" },
+] as const;
+const tab = ref<(typeof TABS)[number]["key"]>("engine");
 const flip = ref(false);
 const mode = ref<"winrate" | "cp">("winrate");
 const newTag = ref("");
@@ -288,6 +305,7 @@ async function load() {
     if (cursor.value > game.value.plies.length - 1) cursor.value = 0;
     if (game.value.mySide === "white" && !route.query.get("flip")) flip.value = true;
     commentDraft.value = cur.value.comment;
+    void nextTick(showCurrent);
   } catch (e) {
     error.value = String(e);
   }
@@ -342,8 +360,16 @@ watch(cursor, () => {
   commentDraft.value = cur.value?.comment ?? "";
   variation.value = [];
   posHits.value = null;
-  void nextTick(() => moveList.value?.querySelector(".on")?.scrollIntoView({ block: "nearest" }));
+  void nextTick(showCurrent);
 });
+// Scrolls the move list only; scrollIntoView would move the page too on a phone.
+function showCurrent() {
+  const list = moveList.value;
+  const li = list?.querySelector<HTMLElement>(".on");
+  if (!list || !li) return;
+  const top = li.offsetTop - list.offsetTop;
+  if (top < list.scrollTop || top + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top - list.clientHeight / 2;
+}
 
 function jump(ply: number) {
   if (!game.value) return;
@@ -530,7 +556,6 @@ async function writeReview() {
     toast(String(e));
   }
 }
-// The game's line up to here (plus any variation being tried), on the free study board.
 // The game with its stored variations (and any line being tried here), on the free study board.
 const boardHref = computed(() => {
   const g = game.value!;
@@ -566,6 +591,154 @@ async function findPosition() {
 </script>
 
 <style scoped>
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: flex-end;
+  margin-bottom: 18px;
+}
+.who {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+h1 {
+  font-size: 24px;
+  font-weight: 500;
+}
+h1 .me {
+  font-weight: 900;
+}
+h1 .vs {
+  margin: 0 0.4em;
+  font-size: 16px;
+  color: var(--muted);
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 236px 280px;
+  gap: 22px;
+  align-items: start;
+}
+@media (max-width: 1280px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+  .side-col {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 820px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.board-col,
+.side-col {
+  min-width: 0;
+}
+.nav {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.here {
+  flex: 1 1 150px;
+  font-size: 18px;
+}
+.nav .btn {
+  padding: 0 12px;
+}
+.nav .btn.bad {
+  color: var(--bad);
+}
+.var {
+  margin-top: 12px;
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--good-bg);
+  border-radius: 6px;
+}
+.graph {
+  margin-top: 16px;
+}
+.moves-col {
+  display: flex;
+  flex-direction: column;
+}
+.moves-col .moves {
+  max-height: max(300px, calc(100vh - 380px));
+}
+.side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.tabs {
+  display: flex;
+  border-bottom: 2px solid var(--accent);
+}
+.tabs button {
+  flex: 1;
+  min-height: 38px;
+  border: 0;
+  border-radius: 5px 5px 0 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.tabs button.on {
+  background: var(--select);
+  color: var(--on-select);
+  font-weight: 700;
+}
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.panel.box {
+  padding-top: 12px;
+}
+.umarks {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  padding-top: 10px;
+}
+.umarks .chip {
+  justify-content: center;
+  min-height: 32px;
+  padding: 0;
+}
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+.mark.threat {
+  border-color: var(--bad);
+  color: var(--bad);
+}
 .similar {
   display: flex;
   gap: 8px;
@@ -578,31 +751,6 @@ async function findPosition() {
 }
 .similar:hover {
   background: var(--panel-2);
-}
-.book-mark {
-  font-size: 10px;
-  padding: 0 4px;
-  border: 1px solid var(--line-2);
-  border-radius: 3px;
-  color: var(--muted);
-  font-family: var(--serif);
-}
-.title-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 18px;
-  align-items: center;
-  margin-bottom: 16px;
-}
-.title-row h1 {
-  font-size: 24px;
-}
-.meta {
-  font-size: 13px;
-  margin-top: 2px;
-}
-.me {
-  color: var(--gold-soft);
 }
 .tags {
   display: flex;
@@ -620,188 +768,11 @@ async function findPosition() {
   width: 90px;
   font-size: 12px;
 }
-.actions {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.layout {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-  align-items: flex-start;
-}
-.board-col {
-  flex: 3 1 520px;
-  min-width: 0;
-}
-.board-wrap {
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-}
-.branch-mark {
-  font: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 0 5px;
-  border-radius: 3px;
-  border: 1px solid var(--info-edge);
-  background: transparent;
-  color: var(--info-text);
-  cursor: pointer;
-}
-.branch-mark:hover {
-  background: var(--info-bg);
-}
 .branch-note {
   margin-bottom: 6px;
 }
-.menu {
-  position: relative;
-}
-.menu summary {
-  list-style: none;
-}
-.menu summary::-webkit-details-marker {
-  display: none;
-}
-.menu-list {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  min-width: 230px;
-  padding: 6px;
-}
-.menu-list a {
-  padding: 7px 10px;
-  border-radius: 6px;
-  color: var(--text);
-  text-decoration: none;
-  font-size: 13px;
-}
-.menu-list a:hover {
-  background: var(--panel-2);
-}
-.evalbar {
-  width: 14px;
-  border: 1px solid var(--line-2);
-  border-radius: 4px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.evalbar .w {
-  background: var(--gold-bg);
-  transition: flex 0.3s;
-}
-.evalbar .b {
-  background: var(--win);
-  transition: flex 0.3s;
-}
-.nav {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: 10px;
-}
-.here {
-  margin-left: auto;
-  font-size: 18px;
-  font-weight: 700;
-}
-.var {
-  margin-top: 10px;
-  padding: 10px 12px;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  border-color: var(--gold);
-}
 .row {
   display: flex;
-  gap: 6px;
-}
-.moves-col {
-  flex: 1 1 240px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  max-height: 640px;
-}
-.moves {
-  list-style: none;
-  margin: 0;
-  padding: 0 6px;
-  overflow-y: auto;
-  flex: 1;
-}
-.moves li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 5px 8px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.moves li:hover {
-  background: var(--line-soft);
-}
-.mark.threat {
-  background: transparent;
-  border: 1px solid var(--loss);
-  color: var(--loss);
-}
-.moves li.on {
-  background: var(--gold-bg);
-  color: var(--gold-soft);
-}
-.moves .n {
-  width: 26px;
-  text-align: right;
-  font-size: 12px;
-  color: var(--muted);
-}
-.moves .m {
-  flex: 1;
-  font-weight: 700;
-  font-size: 15px;
-}
-.moves .ev {
-  font-size: 11px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  min-width: 44px;
-  text-align: right;
-}
-.moves .cm {
-  color: var(--gold);
-  font-size: 12px;
-}
-.comment {
-  padding: 10px 12px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.side-col {
-  flex: 1 1 280px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.box {
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
   gap: 6px;
 }
 .sum {
@@ -826,10 +797,6 @@ async function findPosition() {
   gap: 4px;
   font-size: 12px;
 }
-.graph {
-  margin-top: 18px;
-  padding: 12px 16px;
-}
 .graph-head {
   display: flex;
   justify-content: space-between;
@@ -837,19 +804,5 @@ async function findPosition() {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 6px;
-}
-.umark {
-  margin-left: 2px;
-  color: var(--gold);
-  font-family: var(--sans, inherit);
-}
-.umarks {
-  display: flex;
-  gap: 6px;
-  margin-top: 10px;
-}
-.umarks .chip {
-  min-width: 36px;
-  justify-content: center;
 }
 </style>

@@ -1,9 +1,9 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>対局を記録 Record a game</h1>
-      <span class="muted">Play both sides' moves on the board, then save it to the library.</span>
-    </div>
+    <PageHead title="Record a game" jp="対局を記録">
+      <template #sub>Play both sides' moves on the board, then save it to the library.</template>
+
+    </PageHead>
     <div class="layout">
       <div>
         <ShogiBoard
@@ -18,7 +18,7 @@
         />
         <div class="row" style="margin-top: 10px">
           <button type="button" class="btn" :disabled="!moves.length" @click="undo">↶ Undo</button>
-          <button type="button" class="btn" @click="flip = !flip">Flip 反転</button>
+          <button type="button" class="btn" @click="flip = !flip">Flip</button>
           <span class="muted small">{{ moves.length }}手 · {{ sideToMove }}番</span>
         </div>
       </div>
@@ -49,7 +49,7 @@
         </section>
 
         <section class="panel box moves">
-          <div class="cap">棋譜 Moves</div>
+          <div class="cap">Moves</div>
           <ol v-if="moves.length">
             <li v-for="(m, i) in texts" :key="i"><span class="muted">{{ i + 1 }}</span> {{ m }}</li>
           </ol>
@@ -64,6 +64,7 @@
 // Over-the-board games: play the moves in, then save as KIF through the normal import.
 import { computed, reactive, ref, watch } from "vue";
 import { Color, InitialPositionSFEN, Position, Record, RecordMetadataKey, SpecialMoveType, exportKIF, formatMove } from "tsshogi";
+import PageHead from "../components/PageHead.vue";
 import { api, live, toast } from "../api";
 import { go } from "../router";
 import ShogiBoard from "../components/ShogiBoard.vue";
@@ -166,17 +167,10 @@ async function save() {
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 36px;
   align-items: start;
 }
 @media (max-width: 1000px) {
@@ -190,7 +184,7 @@ async function save() {
   gap: 16px;
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -206,15 +200,11 @@ async function save() {
   align-items: center;
   flex-wrap: wrap;
 }
-.small {
-  font-size: 12px;
-}
 .moves ol {
   margin: 0;
   padding: 0;
   list-style: none;
   columns: 3 120px;
-  font-family: var(--serif);
   font-size: 15px;
 }
 .moves li {

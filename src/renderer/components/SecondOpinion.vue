@@ -1,6 +1,6 @@
 <template>
   <div v-if="status?.configured" class="panel box second">
-    <div class="cap">セカンドオピニオン Second opinion{{ status.engine ? " · " + status.engine : "" }}</div>
+    <div class="cap">Second opinion{{ status.engine ? " from " + status.engine : "" }}</div>
     <template v-if="status.running">
       <div class="muted">Comparing… {{ status.done }} / {{ status.total }} positions</div>
       <div class="bar"><span :style="{ width: (status.total ? (status.done / status.total) * 100 : 0) + '%' }"></span></div>
@@ -78,7 +78,7 @@ onUnmounted(() => clearTimeout(timer));
 
 <style scoped>
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -98,10 +98,10 @@ onUnmounted(() => clearTimeout(timer));
 .bar span {
   display: block;
   height: 100%;
-  background: var(--gold);
+  background: var(--accent);
 }
 .error {
-  color: var(--loss);
+  color: var(--bad);
   font-size: 13px;
 }
 .dis {
@@ -129,17 +129,14 @@ onUnmounted(() => clearTimeout(timer));
 }
 .row-btn:hover,
 .row-btn:focus-visible {
-  border-color: var(--gold);
+  border-color: var(--accent);
 }
 .vs {
   font-size: 12px;
 }
 .lv.l3,
 .lv.l4 {
-  color: var(--loss);
+  color: var(--bad);
   font-weight: 600;
-}
-.small {
-  font-size: 12px;
 }
 </style>

@@ -132,7 +132,7 @@ figcaption {
   cursor: pointer;
 }
 .excerpt li.on {
-  background: var(--gold-bg);
+  background: var(--select);
 }
 .excerpt .n {
   width: 26px;

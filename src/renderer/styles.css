@@ -1,104 +1,116 @@
-/* 棋譜帖 — "Kuro-urushi" dark lacquer theme from the design canvas. */
+/* 棋譜帖: ink on paper, and one red.
+   - Red (朱, the colour of promoted pieces) marks what needs attention: mistakes, errors, due counts.
+   - Indigo (藍) marks what is good: the engine's move, wins, right answers. Also links.
+   - Selected things are inverted: --select ground, --on-select text.
+   - ☗ is drawn in --sente and ☖ in --gote, so the graphs match the glyphs.
+   The wooden board is the only warm thing on the page. See docs/DESIGN.md. */
 :root {
-  --bg: #17120d;
-  --bg-deep: #0e0b08;
-  --panel: #221a13;
-  --panel-2: #2b2118;
-  --input: #1d1611;
-  --line: #3d2f21;
-  --line-2: #4a3a28;
-  --text: #f1e6d0;
-  --muted: #b7a68a;
-  --gold: #d4a24c;
-  --gold-soft: #f3d28f;
-  --gold-bg: #3a2c1a;
-  --win: #5f95d0;
-  --loss: #d9773d;
-  --draw: #9a8c74;
-  --good: #6fae6a;
-  --danger: #e0503a;
-  --win-rgb: 95 149 208;
-  --loss-rgb: 217 119 61;
-  /* Text on gold, win, loss and draw fills. */
-  --on-accent: #17120d;
-  --link: #e2b45e;
-  --link-hover: #f3cf86;
-  /* Hover borders, faint rules, table hover rows, chart grid and axis. */
-  --edge: #8a6a3a;
-  --line-soft: #2a2017;
-  --row-alt: #1f1812;
-  --grid: #2c2219;
-  --axis: #5a4630;
-  --side-white: #8a7a5c;
-  --l1: #a08f6c;
+  --bg: #ffffff;
+  --bg-deep: #f3f3f1;
+  --panel: #ffffff;
+  --panel-2: #f3f3f1;
+  --input: #ffffff;
+  --line: #d9d9d5;
+  --line-2: #b4b4af;
+  --line-soft: #ebebe8;
+  --row-alt: #f6f6f4;
+  --text: #16171a;
+  --muted: #5c5d61;
+  /* The ink itself: primary buttons, focus, rules. */
+  --accent: #16171a;
+  --on-accent: #ffffff;
+  --select: #16171a;
+  --on-select: #ffffff;
+  --bad: #c42a16;
+  --bad-rgb: 196 42 22;
+  --bad-bg: #fcebe7;
+  --good: #1f4f91;
+  --good-rgb: 31 79 145;
+  --good-bg: #e8eff8;
+  --win: #1f4f91;
+  --lost: #a9aaa8;
+  /* ● for a lost game. In the dark a white disc would read as 白星, a win. */
+  --kuroboshi: #16171a;
+  --draw: #d4d4d0;
+  --link: #1f4f91;
+  --link-hover: #12345f;
+  --sente: #16171a;
+  --gote: #ffffff;
+  --grid: #e6e6e2;
+  --axis: #9b9c99;
   /* Review calendar, from one review a day to many. */
-  --heat-1: #5a4320;
-  --heat-2: #8a6a2e;
-  --heat-3: #b98d3c;
-  --heat-4: #e3b45a;
-  /* Opening-book marks. */
-  --info-edge: #6a8fb8;
-  --info-text: #9cc0e8;
-  --info-bg: #2a3a4d;
-  --serif: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
-  --sans: "IBM Plex Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --heat-1: #cbd8ea;
+  --heat-2: #8faed4;
+  --heat-3: #4f7cb5;
+  --heat-4: #1f4f91;
+  --info-edge: #7f9fc9;
+  --info-text: #1f4f91;
+  --info-bg: #e8eff8;
+  --sans: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --serif: var(--sans);
 
-  /* Variables ShogiHome's BoardView expects. */
+  /* What ShogiHome's BoardView reads. */
   --text-color: #14100b;
   --text-color-danger: #fff;
-  --text-bg-color: #f1e2c0;
+  --text-bg-color: transparent;
   --text-bg-color-warning: #ffe08a;
-  --text-bg-color-danger: #d9773d;
-  --turn-label-color: #17120d;
-  --turn-label-bg-color: #d4a24c;
-  --turn-label-border-color: #8a6a3a;
-  --promote-bg-color: rgba(255, 245, 220, 0.92);
-  --not-promote-bg-color: rgba(230, 220, 200, 0.92);
-  --shadow-color: rgba(0, 0, 0, 0.55);
-  color-scheme: dark;
+  --text-bg-color-danger: #c42a16;
+  --turn-label-color: var(--on-accent);
+  --turn-label-bg-color: var(--accent);
+  --turn-label-border-color: var(--accent);
+  --promote-bg-color: rgba(255, 255, 255, 0.94);
+  --not-promote-bg-color: rgba(228, 228, 224, 0.94);
+  --shadow-color: rgba(30, 25, 15, 0.16);
+  --arrow-best: #1f5fb8;
+  --arrow-threat: #d0311b;
+  --stand: #e2c48f;
+  color-scheme: light;
 }
 
-/* "Washi" light theme: the same warm tones on paper. renderer/theme.ts sets
-   data-theme from the per-device choice (or the system setting). */
-:root[data-theme="light"] {
-  --bg: #f6f0e4;
-  --bg-deep: #ebe2d0;
-  --panel: #fffaf0;
-  --panel-2: #f3ead9;
-  --input: #ffffff;
-  --line: #e2d5bd;
-  --line-2: #cbb894;
-  --text: #2a2016;
-  --muted: #6b5a40;
-  --gold: #8a5d0e;
-  --gold-soft: #6e4a0b;
-  --gold-bg: #f5e6c4;
-  --win: #2f62a0;
-  --loss: #a8461a;
-  --draw: #6f6350;
-  --good: #3d7d38;
-  --danger: #b8321f;
-  --win-rgb: 47 98 160;
-  --loss-rgb: 168 70 26;
-  --on-accent: #fffaf0;
-  --link: #8a5d0e;
-  --link-hover: #5c3d07;
-  --edge: #a8875a;
-  --line-soft: #ece2cf;
-  --row-alt: #f5ecdc;
-  --grid: #e8dcc6;
-  --axis: #b9a37d;
-  --side-white: #8f7f63;
-  --l1: #7d6d4f;
-  --heat-1: #ecd9ae;
-  --heat-2: #d9b56a;
-  --heat-3: #b98d3c;
-  --heat-4: #8a5d0e;
-  --info-edge: #6a8fb8;
-  --info-text: #2f5785;
-  --info-bg: #e3edf8;
-  --shadow-color: rgba(60, 40, 10, 0.25);
-  color-scheme: light;
+/* The same idea at night: paper text on ink. renderer/theme.ts sets data-theme. */
+:root[data-theme="dark"] {
+  --bg: #131416;
+  --bg-deep: #0c0d0e;
+  --panel: #131416;
+  --panel-2: #1e2023;
+  --input: #1a1c1f;
+  --line: #303338;
+  --line-2: #50545b;
+  --line-soft: #212327;
+  --row-alt: #1b1d20;
+  --text: #ecebe7;
+  --muted: #a4a6ab;
+  --accent: #ecebe7;
+  --on-accent: #131416;
+  --select: #ecebe7;
+  --on-select: #131416;
+  --bad: #ff7a62;
+  --bad-rgb: 255 122 98;
+  --bad-bg: #3a1a14;
+  --good: #8db7f2;
+  --good-rgb: 141 183 242;
+  --good-bg: #18283f;
+  --win: #8db7f2;
+  --lost: #5f636a;
+  --kuroboshi: #7d828a;
+  --draw: #3c3f45;
+  --link: #8db7f2;
+  --link-hover: #bcd5f8;
+  --sente: #ecebe7;
+  --gote: #131416;
+  --grid: #26292d;
+  --axis: #6b6f76;
+  --heat-1: #22344f;
+  --heat-2: #365684;
+  --heat-3: #5c86c2;
+  --heat-4: #8db7f2;
+  --info-edge: #4c6a94;
+  --info-text: #a9c8f4;
+  --info-bg: #18283f;
+  --text-bg-color-danger: #ff7a62;
+  --shadow-color: rgba(0, 0, 0, 0.5);
+  --stand: #b99a66;
+  color-scheme: dark;
 }
 
 * {
@@ -110,7 +122,9 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 a {
   color: var(--link);
@@ -120,33 +134,62 @@ a:hover {
 }
 h1,
 h2,
-h3,
-.serif {
-  font-family: var(--serif);
+h3 {
   font-weight: 900;
+  line-height: 1.2;
+}
+/* What a practice page is asking, and its verdict. */
+.prompt,
+.status,
+.verdict {
+  font-size: 20px;
+  font-weight: 700;
+}
+/* Moves and other Japanese that is read as a unit. */
+.serif {
+  font-weight: 700;
+}
+h1 {
+  font-size: 28px;
+}
+h2 {
+  font-size: 20px;
+}
+h3 {
+  font-size: 17px;
 }
 h1,
 h2,
 h3 {
   margin: 0;
 }
+/* A section's label. */
 .cap {
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  color: var(--muted);
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
 }
 .muted {
   color: var(--muted);
 }
+/* Sections are ruled off like the boxes on a kifu sheet: a line of ink on top, nothing around. */
 .panel {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 0;
+  border-top: 2px solid var(--accent);
+  border-radius: 0;
+}
+/* Things that float over the page do have an edge. */
+.float {
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px var(--shadow-color);
 }
 .btn {
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
   min-height: 40px;
   padding: 0 14px;
   border: 1px solid var(--line-2);
@@ -161,31 +204,31 @@ h3 {
   white-space: nowrap;
 }
 .btn:hover {
-  border-color: var(--edge);
+  border-color: var(--accent);
 }
 .btn:disabled {
   opacity: 0.5;
   cursor: default;
 }
 .btn.primary {
-  background: var(--gold);
+  background: var(--accent);
   color: var(--on-accent);
-  border-color: var(--gold);
+  border-color: var(--accent);
   font-weight: 600;
 }
 .btn.on {
-  border-color: var(--gold);
-  color: var(--gold-soft);
-  background: var(--gold-bg);
+  border-color: var(--select);
+  color: var(--on-select);
+  background: var(--select);
 }
 .btn.small {
   min-height: 30px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .btn.danger:hover {
-  border-color: var(--loss);
-  color: var(--loss);
+  border-color: var(--bad);
+  color: var(--bad);
 }
 .chip {
   font: inherit;
@@ -194,14 +237,17 @@ h3 {
   padding: 0 12px;
   border-radius: 18px;
   border: 1px solid var(--line-2);
-  background: var(--panel-2);
+  background: var(--panel);
   color: var(--text);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 .chip.on {
-  border-color: var(--gold);
-  background: var(--gold-bg);
-  color: var(--gold-soft);
+  border-color: var(--select);
+  background: var(--select);
+  color: var(--on-select);
   font-weight: 600;
 }
 input,
@@ -227,66 +273,67 @@ select:focus,
 textarea:focus,
 .btn:focus-visible,
 .chip:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 label.field {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .tag {
-  font-size: 11px;
+  font-size: 12px;
   padding: 1px 7px;
   border-radius: 3px;
   border: 1px solid var(--line-2);
   color: var(--muted);
   white-space: nowrap;
 }
+/* Mistake grades: heavier means worse. 緩手 grey, 疑問手 outlined, 悪手 and 大悪手 filled red. */
 .mark {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  padding: 0 6px;
   border-radius: 3px;
-  color: var(--on-accent);
+  border: 1px solid transparent;
   white-space: nowrap;
 }
 .mark.l1 {
-  background: var(--l1);
+  border-color: var(--line-2);
+  color: var(--muted);
 }
 .mark.l2 {
-  background: var(--gold);
+  border-color: var(--bad);
+  color: var(--bad);
 }
-.mark.l3 {
-  background: var(--loss);
-}
+.mark.l3,
 .mark.l4 {
-  background: #b8321f;
-  color: #fff;
+  background: var(--bad);
+  color: var(--on-accent);
 }
+/* Results as in a 星取表: ○ won, ● lost, △ drawn. */
 .res {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--serif);
-  font-weight: 900;
-  color: var(--on-accent);
   flex: none;
+  width: 1.25em;
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 900;
 }
 .res.win {
-  background: var(--win);
+  color: var(--win);
 }
 .res.loss {
-  background: var(--loss);
+  color: var(--kuroboshi);
 }
 .res.draw,
 .res.none {
-  background: var(--draw);
+  color: var(--muted);
 }
 table.grid {
   border-collapse: collapse;
@@ -295,14 +342,15 @@ table.grid {
 table.grid th {
   text-align: left;
   font-weight: 500;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 2px solid var(--accent);
   white-space: nowrap;
   position: sticky;
   top: 0;
   background: var(--bg);
+  z-index: 1;
 }
 table.grid th button {
   all: unset;
@@ -331,12 +379,12 @@ table.grid tr.row:hover td {
   padding: 32px;
   text-align: center;
   color: var(--muted);
-  border: 1px dashed var(--line-2);
-  border-radius: 8px;
+  background: var(--panel-2);
+  border-radius: 6px;
 }
 .stat {
-  font-family: var(--serif);
   font-weight: 900;
+  font-variant-numeric: tabular-nums;
   font-size: 30px;
   line-height: 1.1;
 }
@@ -347,25 +395,25 @@ table.grid tr.row:hover td {
   position: fixed;
   bottom: 20px;
   right: 20px;
-  background: var(--panel-2);
-  border: 1px solid var(--gold);
+  background: var(--select);
+  color: var(--on-select);
   padding: 12px 16px;
-  border-radius: 8px;
+  border-radius: 6px;
   z-index: 100;
   max-width: 420px;
 }
 .drop-active {
-  outline: 2px dashed var(--gold);
+  outline: 2px dashed var(--accent);
   outline-offset: -6px;
 }
 .page {
-  max-width: 1480px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 20px 28px 48px;
+  padding: 26px 30px 56px;
 }
 @media (max-width: 700px) {
   .page {
-    padding: 14px 16px 40px;
+    padding: 16px 16px 32px;
   }
 }
 
@@ -373,4 +421,189 @@ table.grid tr.row:hover td {
 .full {
   width: 100%;
   height: 100%;
+}
+
+.small {
+  font-size: 13px;
+}
+input[type="checkbox"] {
+  accent-color: var(--accent);
+  min-height: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  vertical-align: -3px;
+}
+kbd {
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 6px;
+}
+details.menu {
+  position: relative;
+}
+details.menu > summary {
+  list-style: none;
+}
+details.menu > summary::-webkit-details-marker {
+  display: none;
+}
+.menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 260px;
+  padding: 6px;
+}
+.menu-list > a,
+.menu-list > button {
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+.menu-list > a:hover,
+.menu-list > button:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.menu-list > button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.menu-list > hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 6px 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Board with its eval bar: ☗ is ink, ☖ is paper. */
+.board-wrap {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+.evalbar {
+  width: 12px;
+  flex: none;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.evalbar > span {
+  transition: flex 0.3s;
+}
+.evalbar .w {
+  background: var(--gote);
+}
+.evalbar .b {
+  background: var(--sente);
+}
+/* Move lists. */
+ol.moves {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0;
+  overflow-y: auto;
+}
+ol.moves li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 8px 3px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+ol.moves li:hover {
+  background: var(--row-alt);
+}
+ol.moves li.on {
+  background: var(--select);
+  color: var(--on-select);
+}
+ol.moves .n {
+  width: 28px;
+  flex: none;
+  text-align: right;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+ol.moves .m {
+  flex: 1;
+  white-space: nowrap;
+}
+ol.moves .ev {
+  min-width: 44px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+ol.moves .cm {
+  font-size: 13px;
+  color: var(--muted);
+}
+ol.moves .umark {
+  margin-left: 4px;
+}
+ol.moves li.on :is(.n, .ev, .cm, .m) {
+  color: inherit;
+}
+ol.moves li.on .mark:not(.l3):not(.l4),
+ol.moves li.on :is(.book-mark, .branch-mark, .alt-mark) {
+  border-color: currentcolor;
+  background: transparent;
+  color: inherit;
+}
+.book-mark {
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 0 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 3px;
+  color: var(--muted);
+}
+/* 変: a variation starts here. */
+.branch-mark,
+.alt-mark {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid var(--info-edge);
+  background: transparent;
+  color: var(--info-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.branch-mark:hover,
+.alt-mark:hover {
+  background: var(--info-bg);
+}
+
+/* Grey text inside a selected (inverted) thing takes its colour. */
+:is(.chip.on, .btn.on, .btn.primary) .muted {
+  color: inherit;
 }

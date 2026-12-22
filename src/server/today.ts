@@ -3,9 +3,32 @@
 import { Drill } from "./drill.js";
 import { Library } from "./library.js";
 import { Cards } from "./cards.js";
+import { winRate } from "../core/grading.js";
 import { findPuzzles } from "./puzzles.js";
 import { repertoire } from "./repertoire.js";
 import type { OpeningBook } from "./book.js";
+
+const CURVE_POINTS = 48;
+
+/** The latest games with a small eval curve each: my winning chances (black's when neither side is me). */
+function recentGames(lib: Library, count = 8) {
+  const games = lib.listGames({ sort: "date", desc: true }).slice(0, count);
+  return games.map((g) => {
+    const plies = lib.db.all<{ score: number | null; mate: number | null }>("SELECT score, mate FROM plies WHERE game_id = ? ORDER BY ply", g.id);
+    const evals = plies.map((p) => (p.score === null && p.mate === null ? undefined : winRate({ score: p.score ?? undefined, mate: p.mate ?? undefined }, lib.settings.grading)));
+    const known = evals.filter((w) => w !== undefined).length;
+    const step = Math.max(1, (evals.length - 1) / (CURVE_POINTS - 1));
+    const curve: number[] = [];
+    if (known > 2) {
+      let last = 50;
+      for (let i = 0; i < evals.length - 0.5; i += step) {
+        last = evals[Math.round(i)] ?? last;
+        curve.push(Math.round(g.mySide === "white" ? 100 - last : last));
+      }
+    }
+    return { ...g, curve };
+  });
+}
 
 export function todayPlan(lib: Library, cards: Cards, book: OpeningBook | null, now = Date.now(), drill?: Drill) {
   const counts = cards.counts(now);
@@ -36,5 +59,10 @@ export function todayPlan(lib: Library, cards: Cards, book: OpeningBook | null, 
   // The drilled study with the most positions due.
   const topDrill = drill?.due(now)[0];
   const study = topDrill?.due ? { id: topDrill.id, title: topDrill.title, side: topDrill.side, due: topDrill.due } : null;
-  return { due: counts.due, reviewedToday: counts.reviewedToday, losses, missedMates, weakOpenings, tsumeRetry, deck, study };
+  // The first due card, to solve right on the Today page.
+  const c = cards.list({ due: true }, now)[0];
+  const next = c
+    ? { id: c.id, sfen: c.sfen, side: c.side, gameId: c.game_id, ply: c.ply, black: c.black, white: c.white, opponent: c.opponent, date: c.date, kind: c.kind }
+    : null;
+  return { next, recent: recentGames(lib), due: counts.due, reviewedToday: counts.reviewedToday, losses, missedMates, weakOpenings, tsumeRetry, deck, study };
 }

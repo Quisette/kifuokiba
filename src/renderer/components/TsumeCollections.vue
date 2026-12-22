@@ -154,7 +154,7 @@ const solveHref = (t: Problem) =>
   gap: 16px;
 }
 .card {
-  padding: 12px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 8px;

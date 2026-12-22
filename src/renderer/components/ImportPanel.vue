@@ -1,14 +1,16 @@
 <template>
   <section
-    class="import panel"
+    class="import"
     :class="{ 'drop-active': dragging }"
     @dragover.prevent="dragging = true"
     @dragleave.prevent="dragging = false"
     @drop.prevent="onDrop"
   >
     <div class="drop">
-      <div class="serif" style="font-size: 18px">棋譜を取り込む · Drop kifu files here</div>
-      <div class="muted" style="font-size: 13px">.kif · .kifu · .ki2 · .csa · .jkf · USI/SFEN — Shift_JIS or UTF-8, detected automatically</div>
+      <div class="words">
+        <h2>Add games</h2>
+        <div class="muted">Drop kifu files here, or press Ctrl/⌘+V anywhere with a copied kifu. KIF, KI2, CSA, JKF, SFEN and USI all work.</div>
+      </div>
       <div class="row">
         <label class="btn primary">
           Choose files
@@ -36,9 +38,9 @@
           <tr v-for="(r, i) in results" :key="i">
             <td>{{ r.name }}</td>
             <td>
-              <span v-if="r.status === 'added'" class="tag" style="border-color: var(--win); color: var(--win)">New</span>
+              <span v-if="r.status === 'added'" class="tag" style="border-color: var(--good); color: var(--good)">New</span>
               <span v-else-if="r.status === 'duplicate'" class="tag">Duplicate (merged)</span>
-              <span v-else class="tag" style="border-color: var(--loss); color: var(--loss)">{{ r.error }}</span>
+              <span v-else class="tag" style="border-color: var(--bad); color: var(--bad)">{{ r.error }}</span>
             </td>
             <td>
               <a v-if="r.id" :href="`#/game/${r.id}`">Open</a>
@@ -136,31 +138,31 @@ async function readClipboard() {
 
 <style scoped>
 .import {
-  padding: 18px;
+  padding: 18px 20px;
+  background: var(--panel-2);
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 .drop {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 22px;
-  border: 1px dashed var(--line-2);
-  border-radius: 8px;
-  text-align: center;
+  gap: 12px 24px;
+}
+.words {
+  flex: 1 1 320px;
 }
 .row {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 6px;
 }
 .paste {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .results {
   max-height: 260px;

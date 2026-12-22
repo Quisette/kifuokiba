@@ -1,8 +1,8 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>定跡 Explorer <span class="muted" style="font-size: 15px">moves from my own games</span></h1>
-      <a class="btn small" href="#/repertoire">定跡ドリル Drill my openings</a>
+    <PageHead title="Openings" jp="定跡">
+      <template #sub>Every move from your own games, and how it went.</template>
+      <a class="btn" href="#/repertoire">Drill my openings</a>
       <div class="chips" role="group" aria-label="My side">
         <button v-for="o in sides" :key="o.value" type="button" class="chip" :class="{ on: side === o.value }" @click="setSide(o.value)">{{ o.label }}</button>
       </div>
@@ -10,7 +10,7 @@
         vs {{ opponent }}
         <a :href="'#/' + link(moves, side, '')" aria-label="Show games against everyone">×</a>
       </span>
-    </div>
+    </PageHead>
 
     <div class="layout">
       <div class="board-col">
@@ -23,7 +23,7 @@
       </div>
 
       <div class="side-col">
-        <div class="crumbs panel">
+        <div class="crumbs">
           <a href="#" :class="{ on: !moves.length }" @click.prevent="setMoves([])">開始局面</a>
           <a v-for="(c, i) in crumbs" :key="i" href="#" :class="{ on: i === crumbs.length - 1 }" @click.prevent="setMoves(moves.slice(0, i + 1))">
             <span class="muted">{{ i + 1 }}</span> {{ c }}
@@ -90,7 +90,7 @@
           <div v-if="gamesHere.length" class="here-games">
             <div class="cap" style="margin-bottom: 6px">Games through this position</div>
             <a v-for="g in gamesHere.slice(0, 30)" :key="g.gameId" :href="`#/game/${g.gameId}?ply=${g.ply}`" class="game-link">
-              <span class="res" :class="g.game.myResult || 'none'" style="width: 22px; height: 22px; font-size: 12px">{{ resultChar(g.game.myResult) }}</span>
+              <span class="res" :class="g.game.myResult || 'none'">{{ resultChar(g.game.myResult) }}</span>
               <span>{{ g.game.date || "—" }}</span>
               <span class="muted">vs {{ g.game.opponent || `${g.game.black} – ${g.game.white}` }}</span>
               <span class="muted">{{ g.game.strategy }}</span>
@@ -107,6 +107,7 @@
 // the URL (#/explorer?sfen=…&moves=7g7f,3c3d&side=black) so positions can be linked.
 import { computed, ref, watch } from "vue";
 import { InitialPositionSFEN, Position, formatMove } from "tsshogi";
+import PageHead from "../components/PageHead.vue";
 import { api, evalText, GameListItem, resultChar } from "../api";
 import { go, route } from "../router";
 import ShogiBoard from "../components/ShogiBoard.vue";
@@ -170,7 +171,7 @@ watch(
     ]);
     if (my !== seq) return;
     data.value = r;
-    gamesHere.value = hits.filter((h) => (!side.value || h.game.mySide === side.value) && (!opponent.value || h.game.opponent === opponent.value));
+    gamesHere.value = hits.sort((a, b) => b.game.date.localeCompare(a.game.date)).filter((h) => (!side.value || h.game.mySide === side.value) && (!opponent.value || h.game.opponent === opponent.value));
   },
   { immediate: true },
 );
@@ -223,14 +224,6 @@ function lossClass(l: number | null) {
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 16px;
-}
 .chips {
   display: flex;
   gap: 8px;
@@ -238,8 +231,8 @@ function lossClass(l: number | null) {
 }
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 36px;
   align-items: start;
 }
 @media (max-width: 1000px) {
@@ -254,23 +247,21 @@ function lossClass(l: number | null) {
   flex-wrap: wrap;
   margin-top: 10px;
 }
-.small {
-  font-size: 12px;
-}
 .crumbs {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
-  padding: 10px 12px;
-  margin-bottom: 14px;
-  font-size: 13px;
+  padding: 10px 14px;
+  background: var(--panel-2);
+  border-radius: 6px;
+  margin-bottom: 18px;
 }
 .crumbs a {
   color: var(--text);
   text-decoration: none;
 }
 .crumbs a.on {
-  color: var(--gold-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 .summary {
@@ -299,14 +290,14 @@ function lossClass(l: number | null) {
   background: var(--draw);
 }
 .score .l {
-  background: var(--loss);
+  background: var(--lost);
 }
 td.bad {
-  color: var(--loss);
+  color: var(--bad);
   font-weight: 600;
 }
 td.meh {
-  color: var(--gold);
+  font-weight: 700;
 }
 .book-only {
   display: flex;

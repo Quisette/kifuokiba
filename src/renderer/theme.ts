@@ -21,7 +21,7 @@ const media = window.matchMedia?.("(prefers-color-scheme: light)");
 function apply() {
   const light = theme.value === "light" || (theme.value === "system" && !!media?.matches);
   document.documentElement.dataset.theme = light ? "light" : "dark";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#f6f0e4" : "#17120d");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#ffffff" : "#131416");
 }
 
 watch(theme, (v) => {

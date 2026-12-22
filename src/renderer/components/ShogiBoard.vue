@@ -1,10 +1,11 @@
 <template>
-  <div ref="host" class="shogi-board" role="group" :aria-label="label">
+  <div ref="host" class="shogi-board" :class="{ threat: arrowSfen }" role="group" :aria-label="label">
     <BoardView
       v-if="position && width > 0"
       :layout-type="layout"
       :board-image-type="BoardImageType.LIGHT"
-      :piece-stand-image-type="PieceStandImageType.DARK_WOOD"
+      :piece-stand-image-type="PieceStandImageType.CUSTOM_COLOR"
+      custom-piece-stand-color="var(--stand)"
       :piece-image-url-template="'./piece/hitomoji_wood/${piece}.png'"
       :king-piece-type="KingPieceType.GYOKU_AND_OSHO"
       :board-label-type="BoardLabelType.STANDARD"
@@ -104,8 +105,13 @@ function onMove(move: Move) {
 
 <style scoped>
 .shogi-board {
+  /* The engine's moves in indigo; a threat against you in red. */
+  --arrow: var(--arrow-best);
   width: 100%;
   display: flex;
   justify-content: center;
+}
+.shogi-board.threat {
+  --arrow: var(--arrow-threat);
 }
 </style>

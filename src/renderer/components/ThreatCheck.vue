@@ -72,10 +72,7 @@ watch(
   align-self: stretch;
 }
 .mate {
-  color: var(--loss);
+  color: var(--bad);
   margin-top: 2px;
-}
-.small {
-  font-size: 12px;
 }
 </style>

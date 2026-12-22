@@ -1,15 +1,14 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>研究ドリル Study drill</h1>
-      <span v-if="data" class="serif title">{{ data.title }}</span>
+    <PageHead title="Study drill" jp="研究ドリル">
+      <template #sub><template v-if="data">{{ data.title }}</template></template>
       <div class="seg" role="group" aria-label="Side to drill">
         <button type="button" class="btn small" :class="{ on: side === 'black' }" :aria-pressed="side === 'black'" @click="setSide('black')">☗ 先手</button>
         <button type="button" class="btn small" :class="{ on: side === 'white' }" :aria-pressed="side === 'white'" @click="setSide('white')">☖ 後手</button>
       </div>
       <label class="muted small"><input v-model="all" type="checkbox" @change="load" /> Practise all, not just due</label>
-      <a class="btn small" :href="`#/board/${id}`">← Back to the study</a>
-    </div>
+      <a class="btn small" :href="`#/board/${id}`">Back to the study</a>
+    </PageHead>
 
     <div v-if="error" class="empty">{{ error }}</div>
     <div v-else-if="!data" class="empty">Loading…</div>
@@ -71,6 +70,7 @@
 // asked again at the end of this session.
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { Position } from "tsshogi";
+import PageHead from "../components/PageHead.vue";
 import { api, toast } from "../api";
 import { route } from "../router";
 import ShogiBoard from "../components/ShogiBoard.vue";
@@ -177,13 +177,6 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
 .title {
   font-size: 18px;
 }
@@ -193,8 +186,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 }
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 36px;
   align-items: start;
 }
 @media (max-width: 1000px) {
@@ -203,7 +196,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   }
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -217,19 +210,11 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 .spread {
   justify-content: space-between;
 }
-.prompt {
-  font-family: var(--serif);
-  font-size: 18px;
-}
-.verdict {
-  font-family: var(--serif);
-  font-size: 18px;
-}
 .verdict.good {
   color: var(--good);
 }
 .verdict.bad {
-  color: var(--loss);
+  color: var(--bad);
 }
 .mv {
   display: flex;
@@ -239,10 +224,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 .comment {
   margin: 0;
   white-space: pre-wrap;
-  border-left: 3px solid var(--gold);
+  border-left: 3px solid var(--accent);
   padding-left: 10px;
-}
-.small {
-  font-size: 12px;
 }
 </style>

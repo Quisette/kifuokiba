@@ -77,6 +77,23 @@ Ordered by value for the daily study loop. ✅ marks items that are built.
 4. ✅ **Variations in the study board.** Keep a move tree instead of a single line, and save it as KIF 変化 (`Record` in tsshogi already supports branches). Saving back into an existing game would add the line as a branch of that game.
 5. ✅ **Position setup.** A piece palette for the study board, so positions from books and magazines can be entered without typing SFEN.
 
+### Ideas from the December review
+
+Ranked for what makes a player stronger, after comparing with other tools (including ShogiHome):
+
+1. **Engine robustness** (first, because some of these can store wrong evals): a late `bestmove` after a timeout, node limits timing out falsely, evals cached after Stop, two engines launched at once, the cache ignoring engine options, and one crash emptying the whole queue.
+2. **咎め損ね Missed punishments.** A label and deck for positions where the opponent had just blundered and I let them off.
+3. **Spaced repetition for the opening drill**, on the pattern of `study_drill`.
+4. **実戦で答え合わせ Did it stick?** After an import, say which studied positions came up and whether I played them right. A repeat failure brings the card back.
+5. **自力検討 Blind self-review.** After a loss, mark where I think it turned before seeing the engine. With a one-tap cause for each mistake (見落とし, 読み違い, 形勢誤認, 時間切迫, 知識不足).
+6. **Cards only where there is a clear answer** (idea from ShogiHome's next-move problems): re-search with MultiPV 3 and accept close alternatives without the engine.
+7. **Step through an engine line on a small board**, from anywhere a line is shown.
+8. **One mixed daily session** across cards, drills, mates and openings.
+9. **Monthly progress**, once causes and missed punishments exist.
+10. **Missed 詰めろ**, then a **形勢判断 drill** (who is better, and by how much), then a **clock review**.
+
+Rejected: AI-written commentary (confidently wrong, and needs the network or a large model), fetching from 将棋ウォーズ (no public API), a bot that imitates one opponent (too few games).
+
 ### Later
 
 - ✅ **Custom review decks.** Review only cards from one opening, tag, opponent or kind of move (this would reuse the move kinds from item 2).
@@ -198,6 +215,23 @@ Each feature gets a short plan here before it is built. The plan stays afterward
   - Cards carry `threatText`, and the review screen shows it after you answer.
   - Stats counts how many of my mistakes were missed threats, next to the kinds of move.
 - **Tests.** An API test analyses a game where ☗ ignores the ☖ bishop's threat on 8八 (1六歩?? △8八角成). It checks the stored threat, the missed-threat tag in the game detail, the card's threat text and the stats count.
+
+### Redesign: ink, paper and one red
+
+The first design was a dark brown and gold theme with a row of eight tabs. It hid most practice modes behind buttons on other pages, opened on a wall of numbers, and let the wooden board disappear into brown chrome.
+
+- **Look.** Shogi's own materials: white paper, black ink, and the vermilion (朱) that promoted pieces are written in. The board is the only warm, wooden thing on screen, so the eye goes to it.
+  - **Red means "needs your attention"** and nothing else: mistakes, missed threats, errors, due counts.
+  - **Indigo (藍)** is for good things and for links: the engine's best move, wins, correct answers.
+  - Selected things are inverted: ink ground, paper text.
+  - ☗ is ink and ☖ is paper wherever the two sides are drawn (eval bar, eval graph, think-time bars). In the dark theme ink and paper swap, and the glyphs swap with them.
+- **Results** are ○ and ●, as in a 星取表 (hoshitori table), so they never depend on colour.
+- **Type.** One family, Zen Kaku Gothic New, bundled with the app (`@fontsource`). The old design loaded its fonts from Google, which broke offline and told Google when the app was opened.
+- **Navigation.** A sidebar in four groups: Today, Games, Practice, Study. Each item's icon is one kanji, like a piece. Every practice mode has its own entry. Narrow windows keep only the kanji; phones get a bottom bar with a "More" sheet.
+- **Today** opens on a position to solve: the next due card on a live board. Playing a move answers the card. Beside it are the day's to-do list and the last twenty results; below are recent games with their eval curves.
+- **Game view.** The eval graph sits directly under the board and the whole view fits one screen. The side column has three tabs (Engine, This game, Notes). One main action stays visible and the rest are in a menu.
+- **Page heads** come from `components/PageHead.vue`, so every page has the same title, subtitle and action placement.
+- `tools/demo.ts` builds a 40-game demo library for judging designs with realistic amounts of data. Its evals are made up.
 
 ### Tech debt
 

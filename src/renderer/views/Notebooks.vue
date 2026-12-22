@@ -1,7 +1,11 @@
 <template>
-  <div class="page nb">
+  <div class="page">
+    <PageHead title="Notebooks" jp="研究帖">
+      <button type="button" class="btn" @click="weekly">This week's report</button>
+      <button type="button" class="btn primary" @click="newPage">New page</button>
+    </PageHead>
+    <div class="nb">
     <aside class="list">
-      <div class="cap" style="margin-bottom: 8px">Notebooks</div>
       <div v-for="(ps, name) in grouped" :key="name" class="group">
         <div class="gname serif">{{ name }}</div>
         <a
@@ -12,8 +16,6 @@
           :class="{ on: page?.id === p.id }"
         >{{ p.title }}</a>
       </div>
-      <button type="button" class="btn" style="margin-top: 12px; width: 100%" @click="newPage">＋ New page</button>
-      <button type="button" class="btn" style="margin-top: 8px; width: 100%" @click="weekly">週報 This week's report</button>
     </aside>
 
     <section v-if="page" class="editor-col">
@@ -53,11 +55,13 @@
     <section v-else class="editor-col">
       <div class="empty">Pick a page, or make a new one. Positions from games and cards land here via “Add to notebook”.</div>
     </section>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import PageHead from "../components/PageHead.vue";
 import { api, Page, PageSummary, toast } from "../api";
 import { go, route } from "../router";
 import { Block, parseNotebook } from "../notebook";
@@ -188,8 +192,8 @@ function insert(text: string) {
   background: var(--line-soft);
 }
 .pg.on {
-  background: var(--gold-bg);
-  color: var(--gold-soft);
+  background: var(--select);
+  color: var(--on-select);
 }
 .editor-col {
   flex: 1 1 600px;
@@ -269,5 +273,22 @@ function insert(text: string) {
   padding-left: 12px;
   border-left: 3px solid var(--line-2);
   color: var(--muted);
+}
+.md :deep(table) {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 10px 0 18px;
+}
+.md :deep(th),
+.md :deep(td) {
+  padding: 5px 16px 5px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.md :deep(th) {
+  border-bottom: 2px solid var(--accent);
+  font-weight: 700;
 }
 </style>

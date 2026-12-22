@@ -6,7 +6,7 @@ Everything stays on your machine, in one SQLite file.
 
 ## What it does
 
-- **Today.** The dashboard lists what to do now: due cards, recent losses that have no review note yet, mates you missed, and opening positions where your usual move is weak.
+- **Today.** Opens on a position to solve: your next due card on a live board, and playing a move answers it. Beside it are the day's to-do list (due cards, losses not looked back at, mates you missed, weak opening positions), your last twenty results as ○ and ●, and what stands out in your stats. Below are recent games with their eval curves.
 - **Library.** Import KIF, KIFU, KI2, CSA, JKF, SFEN or USI by drag-drop, file picker or paste; Ctrl/⌘+V on any page imports a copied kifu and opens it. Several games pasted at once, or in one file (KIF/KI2 one after another, CSA separated by `/`, one SFEN/USI per line), are imported one by one. Shift_JIS and UTF-8 are detected automatically, and duplicates are skipped.
   - **Lishogi:** set your username in Settings and press "Fetch from Lishogi". Later fetches only ask for new games.
   - **Watched folders:** kifu saved by ShogiGUI, Kifu for Windows or a Wars downloader into a watched folder are imported while the app runs.
@@ -69,7 +69,7 @@ npm run serve      # or: build and serve at http://127.0.0.1:3210 in a browser
 npm run dev        # Vite with hot reload on :5173, API on :3210
 ```
 
-Settings → Appearance switches between the dark 漆 theme and a light 和紙 one, or follows the system. The choice is kept per device.
+Settings → Appearance switches between a light and a dark theme, or follows the system. The choice is kept per device. The app's typeface is bundled, so nothing is fetched from the network to show a page.
 
 Settings can download a backup and restore one. Restoring merges the backup into the current library: games, analysis, cards with their review history, tags, notes and notebook pages are added and nothing is deleted, so it also works for combining two computers' libraries.
 
@@ -101,7 +101,7 @@ npm run e2e        # builds, starts the server, drives every screen in Chromium,
 
 The mock engine only counts material and looks one capture ahead. It proves the plumbing works, not the quality of the analysis.
 
-`tools/selfplay.ts` makes demo games by engine self-play. `npx tsx tools/perf.ts 5000` loads 5000 synthetic games and times the heavy endpoints.
+`tools/selfplay.ts` makes demo games by engine self-play. `npx tsx tools/demo.ts <dataDir>` builds a 40-game demo library with made-up evals, and `node test/e2e/shots.mjs <dataDir> <outDir> [light|dark] [width]` takes screenshots of it, for judging designs. `npx tsx tools/perf.ts 5000` loads 5000 synthetic games and times the heavy endpoints.
 
 ## Layout
 

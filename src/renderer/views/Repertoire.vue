@@ -1,15 +1,14 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>定跡ドリル Opening drill</h1>
-      <span class="muted">The opening positions you reach most, with you to move. Play the move you want to play there.</span>
+    <PageHead title="Opening drill" jp="定跡ドリル">
+      <template #sub>The opening positions you reach most, with you to move. Play the move you want to play there.</template>
       <div class="seg">
         <button type="button" class="btn small" :class="{ on: side === 'black' }" @click="side = 'black'">☗ 先手</button>
         <button type="button" class="btn small" :class="{ on: side === 'white' }" @click="side = 'white'">☖ 後手</button>
       </div>
       <label class="muted small"><input v-model="problemsOnly" type="checkbox" /> Only where my usual move is weak</label>
-      <a class="btn small" href="#/explorer">Explorer →</a>
-    </div>
+      <a class="btn" href="#/explorer">Openings</a>
+    </PageHead>
 
     <div v-if="positions === null" class="empty">Loading…</div>
     <div v-else-if="!queue.length" class="empty">
@@ -63,6 +62,7 @@
 // Drill opening positions from your own games; answers are judged against the book, the engine and your good moves.
 import { computed, ref, watch } from "vue";
 import { Position, formatMove } from "tsshogi";
+import PageHead from "../components/PageHead.vue";
 import { api } from "../api";
 import ShogiBoard from "../components/ShogiBoard.vue";
 
@@ -122,25 +122,14 @@ function next() {
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
 .seg {
   display: flex;
   gap: 4px;
 }
-.seg .on {
-  border-color: var(--gold);
-  color: var(--gold);
-}
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 36px;
   align-items: start;
 }
 @media (max-width: 1000px) {
@@ -149,7 +138,7 @@ function next() {
   }
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -163,35 +152,17 @@ function next() {
 .spread {
   justify-content: space-between;
 }
-.prompt {
-  font-family: var(--serif);
-  font-size: 20px;
-}
-.verdict {
-  font-family: var(--serif);
-  font-size: 18px;
-}
 .verdict.good {
-  color: var(--win);
+  color: var(--good);
 }
 .verdict.bad {
-  color: var(--loss);
+  color: var(--bad);
 }
 .mv {
   display: flex;
   gap: 10px;
   align-items: baseline;
   font-size: 15px;
-}
-.tag {
-  font-size: 11px;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 0 6px;
-}
-.small {
-  font-size: 12px;
 }
 label.small {
   display: inline-flex;

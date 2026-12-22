@@ -227,5 +227,5 @@ export function sideMark(side: string) {
 }
 
 export function resultChar(r: string) {
-  return r === "win" ? "勝" : r === "loss" ? "負" : r === "draw" ? "分" : "–";
+  return r === "win" ? "○" : r === "loss" ? "●" : r === "draw" ? "△" : "–";
 }
