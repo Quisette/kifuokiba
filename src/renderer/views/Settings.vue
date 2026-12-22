@@ -128,6 +128,35 @@
       </section>
 
       <section class="panel box">
+        <h3>Strategy tags</h3>
+        <div class="muted small">
+          Optional. <a href="https://github.com/akicho8/bioshogi" target="_blank" rel="noreferrer">bioshogi</a> recognises over 500 戦法, 囲い and 手筋 and tags every game with them, move by move. It is a separate
+          program (AGPL-3.0) that you install yourself, like an engine: see “bioshogi” in the README.
+        </div>
+        <label class="check"><input v-model="s.bioshogi.enabled" type="checkbox" /> Tag my games with bioshogi</label>
+        <label class="field">
+          bioshogi folder (empty if installed as a gem)
+          <input v-model="s.bioshogi.path" placeholder="/path/to/bioshogi" />
+        </label>
+        <label class="field">
+          Ruby
+          <input v-model="s.bioshogi.ruby" placeholder="ruby" />
+        </label>
+        <div class="row">
+          <button type="button" class="btn" :disabled="testingTags" @click="testTags">{{ testingTags ? "Testing…" : "Test bioshogi" }}</button>
+          <button v-if="tagger?.enabled" type="button" class="btn" :disabled="tagger.running" @click="retag">Tag every game again</button>
+          <span v-if="tagTest" :style="{ color: tagTest.ok ? 'var(--good)' : 'var(--bad)' }">
+            {{ tagTest.ok ? `OK: version ${tagTest.version}, found ${tagTest.example?.join("、")}` : tagTest.error }}
+          </span>
+        </div>
+        <div v-if="tagger?.enabled" class="muted small" role="status">
+          <template v-if="tagger.running">Tagging {{ tagger.done }} of {{ tagger.total }}…</template>
+          <template v-else>{{ tagger.tagged }} games tagged<template v-if="tagger.untagged">, {{ tagger.untagged }} to go</template>.</template>
+          <span v-if="tagger.error" class="warn"> {{ tagger.error }}</span>
+        </div>
+      </section>
+
+      <section class="panel box">
         <h3>Mistake grading</h3>
         <div class="muted small">Win-rate loss thresholds in percentage points, the same defaults as ShogiHome (sigmoid 600).</div>
         <div class="row">
@@ -229,7 +258,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api, live, Settings, toast } from "../api";
 import PageHead from "../components/PageHead.vue";
 import { theme } from "../theme";
@@ -295,6 +324,7 @@ async function save() {
   s.value.watchFolders = folders.value.split("\n").map((x) => x.trim()).filter(Boolean);
   s.value = await api.put<Settings>("/api/settings", s.value);
   toast("Settings saved");
+  void loadTagger();
 }
 const folders = ref("");
 const scanning = ref(false);
@@ -347,6 +377,32 @@ async function restore(e: Event) {
   } finally {
     restoring.value = false;
   }
+}
+type TaggerStatus = { enabled: boolean; running: boolean; done: number; total: number; tagged: number; untagged: number; error: string };
+const tagger = ref<TaggerStatus | null>(null);
+const testingTags = ref(false);
+const tagTest = ref<{ ok: boolean; version?: string; example?: string[]; error?: string } | null>(null);
+let taggerTimer: ReturnType<typeof setTimeout> | undefined;
+async function loadTagger() {
+  clearTimeout(taggerTimer);
+  if (remote) return;
+  tagger.value = await api.get<TaggerStatus>("/api/tagger").catch(() => null);
+  if (tagger.value?.running) taggerTimer = setTimeout(loadTagger, 700);
+}
+onMounted(loadTagger);
+onUnmounted(() => clearTimeout(taggerTimer));
+async function testTags() {
+  testingTags.value = true;
+  tagTest.value = null;
+  try {
+    tagTest.value = await api.post("/api/tagger/test", s.value!.bioshogi);
+  } finally {
+    testingTags.value = false;
+  }
+}
+async function retag() {
+  await api.post("/api/tagger/run", { redo: true });
+  await loadTagger();
 }
 const options2 = ref("");
 const testing2 = ref(false);

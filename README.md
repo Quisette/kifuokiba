@@ -11,6 +11,7 @@ Everything stays on your machine, in one SQLite file.
   - **Lishogi:** set your username in Settings and press "Fetch from Lishogi". Later fetches only ask for new games.
   - **Watched folders:** kifu saved by ShogiGUI, Kifu for Windows or a Wars downloader into a watched folder are imported while the app runs.
   - Each game gets its 戦型, the castles on both sides over time, and its tactics (149 rules converted from HiraganaSuisho and sylwi-kifu-vue).
+  - **Strategy tags** (optional): with [bioshogi](https://github.com/akicho8/bioshogi) installed, every game is also tagged with its 戦法, 囲い and 手筋 (over 500 kinds, such as 腰掛け銀, 金冠, たたきの歩 or 王手飛車), each with the move it first appeared on. Filter and search by them, jump to them from the game view, and see your score with and against each in Stats. See [bioshogi](#bioshogi).
   - Filter by side, result, opening, castle, opponent, tag, source or date, and save a filter as a collection. "Export shown" downloads the filtered games as KIF files in a zip.
 - **Analysis.** A background queue runs your USI engine (YaneuraOu, 水匠 etc.) over every position. Evaluations are cached per position.
   - Moves are graded 緩手 / 疑問手 / 悪手 / 大悪手 with ShogiHome's win-rate thresholds, plus missed mates and missed wins.
@@ -82,6 +83,17 @@ The library is also backed up once a day to a `backups` folder next to it; the n
 The installed app opens .kif, .kifu, .ki2, .csa and .jkf files: double-click one (or use "Open with") and it is imported and shown.
 
 On first launch, open Settings, enter your player names, and set the path to a USI engine.
+
+## bioshogi
+
+bioshogi is a separate Ruby program under the AGPL-3.0. None of it is included here; the app starts it like an engine and reads its answers. To use it you need Ruby 3.2 or newer:
+
+```sh
+git clone https://github.com/akicho8/bioshogi.git
+gem install activesupport actionview table_format memory_record tree_support color zeitwerk thor systemu rubyzip faraday nkf benchmark
+```
+
+Then in Settings → Strategy tags, turn it on, enter the folder you cloned, and press "Test bioshogi". Your games are tagged in the background (a fraction of a second each), and new ones as they are imported. bioshogi's own gemspec also lists `rmagick`, which it only needs for drawing images, so it can be left out.
 
 ## Installers
 

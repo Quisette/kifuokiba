@@ -137,6 +137,16 @@ CREATE TABLE IF NOT EXISTS tsume (
   created_at INTEGER NOT NULL,
   UNIQUE (collection, sfen)
 );
+CREATE TABLE IF NOT EXISTS auto_tags (
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  side TEXT NOT NULL,
+  ply INTEGER,
+  times INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (game_id, name, side)
+);
+CREATE INDEX IF NOT EXISTS auto_tags_name ON auto_tags(name);
 CREATE TABLE IF NOT EXISTS studies (
   id INTEGER PRIMARY KEY,
   title TEXT NOT NULL,
@@ -186,6 +196,8 @@ export class Db {
     this.ensureColumn("games", "clear_white_ply", "INTEGER");
     // Comma-separated kinds of the move (see core/movekind.ts); NULL until worked out.
     this.ensureColumn("plies", "move_kind", "TEXT");
+    // The bioshogi version that tagged the game (see tagger.ts); NULL until it has.
+    this.ensureColumn("games", "auto_tagged", "TEXT");
     // For flagged moves: the threat (null-move best reply) in the position before the move.
     this.ensureColumn("plies", "threat_usi", "TEXT NOT NULL DEFAULT ''");
   }

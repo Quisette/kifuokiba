@@ -91,7 +91,10 @@ export type Ply = {
 };
 
 export type Labelled = { name: string; ply: number };
+/** A tag bioshogi gave the game: a 戦法, 囲い or 手筋, on the first move it showed. */
+export type AutoTag = { name: string; kind: "attack" | "defense" | "technique" | "note"; side: "black" | "white"; ply: number | null; times: number };
 export type GameDetail = GameListItem & {
+  autoTags: AutoTag[];
   initial_sfen: string;
   notes: string;
   strategy_header: string;
@@ -155,6 +158,7 @@ export type AnalysisStatus = {
 export type Settings = {
   myNames: string[];
   engine: { path: string; options: Record<string, string | number>; movetimeMs: number; nodes: number; multipv: number; verifyFactor: number };
+  bioshogi: { enabled: boolean; path: string; ruby: string };
   engine2: { path: string; options: Record<string, string | number>; movetimeMs: number };
   grading: { coefficientInSigmoid: number; thresholds: [number, number, number, number] };
   cardMinLevel: number;

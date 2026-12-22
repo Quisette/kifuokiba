@@ -10,7 +10,7 @@
 
 Runtime libraries installed from npm (tsshogi, Vue, marked, encoding-japanese, qrcode, Electron) carry their own licenses in `node_modules`.
 
-No AGPL code is included. The board is ShogiHome's (MIT), not shogi-player's.
+No AGPL code is included. [bioshogi](https://github.com/akicho8/bioshogi) (AGPL-3.0) can be used for strategy tags, but only as a separate program the user installs; nothing of it is distributed here. The board is ShogiHome's (MIT), not shogi-player's.
 
 ## Zen Kaku Gothic New
 

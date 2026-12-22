@@ -546,6 +546,21 @@ try {
   }
   await shot("08e-drill");
 
+  // Strategy tags from (a mock of) bioshogi: turned on in Settings, shown on the game, used as a filter.
+  if (process.platform !== "win32") {
+    await api("PUT", "/api/settings", { bioshogi: { enabled: true, path: "", ruby: path.join(root, "tools/mock-bioshogi.mjs") } });
+    for (let i = 0; i < 100 && ((s) => s.running || s.untagged)(await api("GET", "/api/tagger")); i++) await new Promise((r) => setTimeout(r, 100));
+    const tag = (await api("GET", "/api/facets")).autoTags.find((t) => t.kind === "technique");
+    await page.goto(base + `/#/library?tag=${encodeURIComponent(tag.value)}`);
+    await page.waitForFunction((n) => document.querySelectorAll("table.grid tbody tr").length === n, tag.n);
+    check(true, "the library filters by a bioshogi tag");
+    await page.click("table.grid tbody tr");
+    await page.click("[role=tab]:has-text('This game')");
+    await page.click(`.auto-tags a:has-text('${tag.value}')`);
+    check(!(await page.textContent(".here")).startsWith("0手目"), "clicking a bioshogi tag jumps to its move");
+    await shot("03f-strategy-tags");
+  }
+
   await page.goto(base + "/#/settings");
   await page.waitForSelector("form");
   await page.click("text=Test engine");

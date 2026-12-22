@@ -16,6 +16,7 @@ import { Drill, DrillSide } from "./drill.js";
 import { reviewNote } from "./review-note.js";
 import { weeklyNote } from "./weekly.js";
 import { prepNote } from "./prep.js";
+import { Tagger, TaggerSettings } from "./tagger.js";
 import { SecondOpinion } from "./compare.js";
 import { findPuzzles } from "./puzzles.js";
 import { repertoire } from "./repertoire.js";
@@ -110,6 +111,7 @@ export function createApp(opts: AppOptions) {
   const cards = new Cards(lib, analysis);
   const tsume = new Tsume(lib);
   const secondOpinion = new SecondOpinion(lib);
+  const tagger = new Tagger(lib);
   const pages = new Pages(db);
   const studies = new Studies(db);
   const drill = new Drill(db, studies);
@@ -126,8 +128,12 @@ export function createApp(opts: AppOptions) {
 
   const afterImport = (added: number[]) => {
     if (added.length && lib.settings.autoAnalyze && lib.settings.engine.path) analysis.enqueue(added);
+    if (added.length) tagger.run();
     broadcast("library", { added: added.length });
   };
+  tagger.on("status", () => broadcast("tagger", tagger.status()));
+  tagger.on("done", () => broadcast("library", { added: 0 }));
+  tagger.run();
   const watcher = new FolderWatcher(lib, (r) => afterImport(r.added));
   const books = new BookCache();
   const loadBook = async () => {
@@ -167,8 +173,7 @@ export function createApp(opts: AppOptions) {
       else results.push(lib.importText(b.text));
     }
     const added = results.filter((r) => r.status === "added").map((r) => (r as { id: number }).id);
-    if (added.length && lib.settings.autoAnalyze && lib.settings.engine.path) analysis.enqueue(added);
-    broadcast("library", { added: added.length });
+    afterImport(added);
     return { results };
   });
 
@@ -191,6 +196,15 @@ export function createApp(opts: AppOptions) {
     afterImport(r.added);
     return r;
   });
+
+  // ---- bioshogi tags
+  route("GET", "/api/tagger", () => tagger.status());
+  route("POST", "/api/tagger/run", (_r, _u, _p, body) => {
+    if (!lib.settings.bioshogi.enabled) throw new HttpError(400, "bioshogi tags are off. Turn them on in Settings.");
+    tagger.run({ redo: !!(body as { redo?: boolean } | undefined)?.redo });
+    return tagger.status();
+  });
+  route("POST", "/api/tagger/test", (_r, _u, _p, body) => Tagger.test({ ...lib.settings.bioshogi, ...(body as Partial<TaggerSettings>) }));
 
   // ---- games
   route("GET", "/api/games", (_req, url) => lib.listGames(filterFromQuery(url)));
@@ -613,6 +627,7 @@ export function createApp(opts: AppOptions) {
     if (JSON.stringify(next.watchFolders) !== JSON.stringify(prev.watchFolders)) watcher.configure(next.watchFolders);
     // Names decide "my side"; regrade so cards follow.
     for (const g of db.all<{ id: number }>("SELECT id FROM games WHERE analysis_status IN ('done','imported')")) lib.regrade(g.id);
+    if (JSON.stringify(next.bioshogi) !== JSON.stringify(prev.bioshogi)) tagger.run();
     return next;
   });
   // ---- tsume collections
@@ -815,6 +830,7 @@ export function createApp(opts: AppOptions) {
       for (const r of sseClients) r.end();
       await analysis.shutdown();
       await secondOpinion.shutdown();
+      tagger.shutdown();
       await lan.stop();
       await new Promise<void>((r) => server.close(() => r()));
       db.close();

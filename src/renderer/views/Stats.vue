@@ -170,6 +170,12 @@
         <BarTable title="My opening" :rows="s.byOpening" link="opening" />
         <BarTable title="Opponent's opening" :rows="s.byOpponentOpening" />
         <BarTable title="My castle" :rows="s.byCastle" link="castle" />
+        <template v-if="s.myTags.length">
+          <BarTable title="Strategies and castles I used" :rows="s.myTags.filter((t) => t.kind !== 'technique')" link="tag" />
+          <BarTable title="Strategies and castles I faced" :rows="s.theirTags.filter((t) => t.kind !== 'technique')" link="tag" />
+          <BarTable title="Techniques I played" :rows="s.myTags.filter((t) => t.kind === 'technique')" link="tag" />
+          <BarTable title="Techniques played against me" :rows="s.theirTags.filter((t) => t.kind === 'technique')" link="tag" />
+        </template>
         <BarTable title="Side" :rows="s.bySide" />
         <BarTable title="Shape" :rows="s.byMatchup" link="matchup" />
         <BarTable title="Time control" :rows="s.byTimeControl" />
@@ -239,6 +245,8 @@ type StatsT = {
   phaseProfile: { phase: string; avgLoss: number | null; moves: number; mistakes: number; avgSeconds: number | null }[];
   thinkTime: { label: string; moves: number; avgLoss: number | null; mistakes: number; mistakeRate: number | null }[];
   threats: { mistakes: number; missed: number };
+  myTags: (Row & { kind: string })[];
+  theirTags: (Row & { kind: string })[];
   moveKinds: { total: number; rows: { kind: string; moves: number; share: number; avgLoss: number | null; mistakes: number; mistakeRate: number | null }[] };
   matchupGrid: { mine: string; cells: Cell[] }[];
 };

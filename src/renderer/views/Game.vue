@@ -208,6 +208,19 @@
             </form>
           </div>
         </div>
+        <div v-if="game.autoTags.length" v-show="tab === 'game'" class="panel box auto-tags">
+          <h3>Strategies and techniques</h3>
+          <p class="muted small">Found by bioshogi. Click one to see it.</p>
+          <div v-for="s in sides" :key="s">
+            <b>{{ s === "black" ? "☗" : "☖" }} {{ s === game.mySide ? "me" : (s === "black" ? game.black : game.white) }}</b>
+            <div class="timeline">
+              <template v-for="t in game.autoTags.filter((x) => x.side === s)" :key="t.name">
+                <a v-if="t.ply" href="#" class="tag" :class="t.kind" :title="t.times > 1 ? `${t.times} times, first on move ${t.ply}` : `Move ${t.ply}`" @click.prevent="jump(t.ply)">{{ t.name }}<small>{{ t.ply }}</small></a>
+                <span v-else class="tag note">{{ t.name }}</span>
+              </template>
+            </div>
+          </div>
+        </div>
         <div v-show="tab === 'game'" class="panel box links">
           <h3>From here</h3>
           <a v-if="game.opponent" :href="`#/player/${encodeURIComponent(game.opponent || '')}`">My record against {{ game.opponent }}</a>
@@ -787,6 +800,24 @@ h1 .vs {
 }
 .timeline .tag {
   text-decoration: none;
+}
+.auto-tags p {
+  margin: -4px 0 4px;
+}
+.auto-tags .tag {
+  color: var(--text);
+}
+.auto-tags .tag small {
+  margin-left: 4px;
+  color: var(--muted);
+}
+.auto-tags .attack,
+.auto-tags .defense {
+  border-color: var(--accent);
+  font-weight: 700;
+}
+.auto-tags a.tag:hover {
+  background: var(--panel-2);
 }
 .timeline .tactic {
   border-style: dashed;

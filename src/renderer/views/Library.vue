@@ -12,7 +12,7 @@
     <form class="filters" @submit.prevent>
       <label class="field grow">
         Search
-        <input v-model="f.q" type="search" placeholder="Player, event, tag, comment, note…" />
+        <input v-model="f.q" type="search" placeholder="Player, event, tag, 手筋, comment, note…" />
       </label>
       <label class="field">
         My side
@@ -66,7 +66,12 @@
         Tag
         <select v-model="f.tag">
           <option value="">Any</option>
-          <option v-for="o in facets?.tags ?? []" :key="o.value" :value="o.value">{{ o.value }} ({{ o.n }})</option>
+          <optgroup v-if="facets?.tags.length" label="My tags">
+            <option v-for="o in facets.tags" :key="o.value" :value="o.value">{{ o.value }} ({{ o.n }})</option>
+          </optgroup>
+          <optgroup v-for="k in autoKinds" :key="k.kind" :label="k.label">
+            <option v-for="o in k.tags" :key="o.value" :value="o.value">{{ o.value }} ({{ o.n }})</option>
+          </optgroup>
         </select>
       </label>
       <label class="field">
@@ -181,7 +186,7 @@ import PageHead from "../components/PageHead.vue";
 import ImportPanel from "../components/ImportPanel.vue";
 
 type Facet = { value: string; n: number };
-type Facets = Record<"openings" | "castles" | "opponents" | "players" | "tags" | "sources" | "matchups", Facet[]>;
+type Facets = Record<"openings" | "castles" | "opponents" | "players" | "tags" | "sources" | "matchups", Facet[]> & { autoTags: (Facet & { kind: string })[] };
 type Filter = Record<string, string | boolean>;
 
 const blank = () => ({
@@ -224,6 +229,17 @@ const columns = [
   { key: "tags", label: "Tags" },
 ];
 
+// bioshogi's tags, when it is set up.
+const autoKinds = computed(() =>
+  [
+    { kind: "attack", label: "戦法 Strategies" },
+    { kind: "defense", label: "囲い Castles" },
+    { kind: "technique", label: "手筋 Techniques" },
+    { kind: "note", label: "Kinds of game" },
+  ]
+    .map((k) => ({ ...k, tags: (facets.value?.autoTags ?? []).filter((t) => t.kind === k.kind) }))
+    .filter((k) => k.tags.length),
+);
 const cleanFilter = computed(() => {
   const out: Filter = {};
   for (const [k, v] of Object.entries(f)) if (v !== "" && k !== "sort" && k !== "desc") out[k] = v;

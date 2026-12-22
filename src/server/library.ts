@@ -316,7 +316,12 @@ export class Library {
             .map((r) => r.id),
         )
       : undefined;
-    items = items.filter((g) => matchesFilter(g, filter, textHits));
+    if (filter.q && textHits) {
+      for (const r of this.db.all<{ id: number }>("SELECT DISTINCT game_id id FROM auto_tags WHERE instr(name, ?) > 0", filter.q)) textHits.add(r.id);
+    }
+    // One tag filter for both kinds: my own tags and bioshogi's.
+    const tagHits = filter.tag ? new Set(this.db.all<{ id: number }>("SELECT game_id id FROM auto_tags WHERE name = ?", filter.tag).map((r) => r.id)) : undefined;
+    items = items.filter((g) => matchesFilter(g, filter, textHits, tagHits));
     const key = (filter.sort ?? "date") as keyof GameListItem;
     const dir = filter.desc === false ? 1 : -1;
     items.sort((a, b) => {
@@ -342,6 +347,7 @@ export class Library {
       opponents: count(games.map((g) => g.opponent)),
       players: count(games.flatMap((g) => [normalizePlayerName(g.black), normalizePlayerName(g.white)])),
       tags: count(games.flatMap((g) => g.tags)),
+      autoTags: this.db.all<{ value: string; kind: string; n: number }>("SELECT name value, kind, COUNT(DISTINCT game_id) n FROM auto_tags GROUP BY name, kind ORDER BY n DESC, name"),
       sources: count(games.map((g) => g.source)),
       matchups: count(games.map((g) => g.matchup)),
     };
@@ -385,6 +391,10 @@ export class Library {
       ...row,
       original_text: undefined,
       classification: JSON.parse(row.classification) as Classification,
+      autoTags: this.db.all<{ name: string; kind: string; side: "black" | "white"; ply: number | null; times: number }>(
+        "SELECT name, kind, side, ply, times FROM auto_tags WHERE game_id = ? ORDER BY ply IS NULL, ply, name",
+        id,
+      ),
       tags,
       mySide,
       plies: plies.map((p) => ({
@@ -571,13 +581,13 @@ export class Library {
   }
 }
 
-function matchesFilter(g: GameListItem, f: GameFilter, textHits?: Set<number>): boolean {
+function matchesFilter(g: GameListItem, f: GameFilter, textHits?: Set<number>, tagHits?: Set<number>): boolean {
   if (f.side && g.mySide !== f.side) return false;
   if (f.result && g.myResult !== f.result) return false;
   if (f.opening && ![g.opening, g.black_opening, g.white_opening, g.myOpening, g.strategy].includes(f.opening)) return false;
   if (f.castle && ![g.black_castle, g.white_castle].includes(f.castle)) return false;
   if (f.opponent && g.opponent !== f.opponent && !normalizePlayerName(g.black).includes(f.opponent) && !normalizePlayerName(g.white).includes(f.opponent)) return false;
-  if (f.tag && !g.tags.includes(f.tag)) return false;
+  if (f.tag && !g.tags.includes(f.tag) && !tagHits?.has(g.id)) return false;
   if (f.source && g.source !== f.source) return false;
   if (f.matchup && g.matchup !== f.matchup) return false;
   if (f.dateFrom && g.date && g.date < f.dateFrom) return false;

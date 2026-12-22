@@ -27,7 +27,7 @@ const WRITES: [string, RegExp][] = [
   ["POST", /^\/api\/studies\/\d+\/drill$/],
 ];
 /** Reads that stay local: the token itself and the whole-library backup. */
-const LOCAL_READS = [/^\/api\/lan(\/|$)/, /^\/api\/backups?(\/|$)/];
+const LOCAL_READS = [/^\/api\/tagger(\/|$)/, /^\/api\/lan(\/|$)/, /^\/api\/backups?(\/|$)/];
 
 export function lanAllowed(method: string, pathname: string): boolean {
   if (!pathname.startsWith("/api/")) return method === "GET";

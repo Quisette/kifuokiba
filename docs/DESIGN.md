@@ -77,6 +77,14 @@ Ordered by value for the daily study loop. ✅ marks items that are built.
 4. ✅ **Variations in the study board.** Keep a move tree instead of a single line, and save it as KIF 変化 (`Record` in tsshogi already supports branches). Saving back into an existing game would add the line as a branch of that game.
 5. ✅ **Position setup.** A piece palette for the study board, so positions from books and magazines can be entered without typing SFEN.
 
+### Strategy tags from bioshogi
+
+- **What.** bioshogi recognises over 500 戦法, 囲い, 手筋 and kinds of game, per move and side. Our own classifier (149 rules) stays: it names each game's opening and castles, works without any setup, and drives grouping in Stats.
+- **Licence.** bioshogi is AGPL-3.0 and this app is MIT. So none of its code or shape data may be copied in, including through the rule converter. The user installs it, and `server/tagger.ts` runs it as a separate process over stdin/stdout with a small driver of our own, one JSON line per game, as with USI engines.
+- **Storage.** `auto_tags (game_id, name, kind, side, ply, times)`, apart from the user's own `tags`. `games.auto_tagged` holds the bioshogi version, NULL until tagged. A game bioshogi can't replay is marked done with no tags. Tagging runs at start-up, after imports and when the setting changes.
+- **Use.** The library's Tag filter and search cover both kinds of tag; the game view lists them by side and jumps to the move; Stats scores the ones I used and faced.
+- **Tests** use `tools/mock-bioshogi.mjs`. `BIOSHOGI_PATH=… npm test` also runs the real one.
+
 ### Ideas from the December review
 
 Ranked for what makes a player stronger, after comparing with other tools (including ShogiHome):
