@@ -194,9 +194,9 @@ export function computeStats(lib: Library, filter: GameFilter = {}) {
 
   const kindProfile = moveKindProfile(lib, sideById, firstBlack);
   // Of my 悪手 and worse, those that ignored a threat the best reply then carries out.
-  const threats = { mistakes: 0, missed: 0 };
-  for (const r of lib.db.all<{ game_id: number; ply: number; threat_usi: string; best_usi: string }>(
-    "SELECT game_id, ply, threat_usi, best_usi FROM plies WHERE ply > 0 AND level >= 3",
+  const threats = { mistakes: 0, missed: 0, tsumero: 0 };
+  for (const r of lib.db.all<{ game_id: number; ply: number; threat_usi: string; best_usi: string; tsumero: string }>(
+    "SELECT game_id, ply, threat_usi, best_usi, tsumero FROM plies WHERE ply > 0 AND level >= 3",
   )) {
     const g = sideById.get(r.game_id);
     if (!g) continue;
@@ -204,6 +204,7 @@ export function computeStats(lib: Library, filter: GameFilter = {}) {
     if ((g.mySide === "black") !== moverBlack) continue;
     threats.mistakes++;
     if (r.threat_usi && r.threat_usi === r.best_usi) threats.missed++;
+    if (r.tsumero) threats.tsumero++;
   }
 
   const analysed = mine.filter((g) => g.myAccuracy !== null).sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -267,6 +268,9 @@ export function computeStats(lib: Library, filter: GameFilter = {}) {
     moveKinds: kindProfile,
     /** My 悪手+ and how many of them were missed threats. */
     threats,
+    /** bioshogi's tags with my score: the ones I had, and the ones I faced. */
+    myTags: tagScores(lib, sideById, true),
+    theirTags: tagScores(lib, sideById, false),
     /** Mistake rate by how long I thought; empty when no game has move times. */
     thinkTime: timeBuckets.some((b) => b.losses.length)
       ? timeBuckets.map((b) => ({
@@ -346,6 +350,22 @@ function moveKindProfile(lib: Library, sideById: Map<number, GameListItem>, firs
       };
     }),
   };
+}
+
+const TAG_MIN_GAMES = 3;
+function tagScores(lib: Library, sideById: Map<number, GameListItem>, mine: boolean) {
+  const byTag = new Map<string, { kind: string; games: GameListItem[] }>();
+  for (const r of lib.db.all<{ game_id: number; name: string; kind: string; side: string }>("SELECT game_id, name, kind, side FROM auto_tags WHERE kind != 'note'")) {
+    const g = sideById.get(r.game_id);
+    if (!g || (r.side === g.mySide) !== mine) continue;
+    const e = byTag.get(r.name) ?? { kind: r.kind, games: [] };
+    e.games.push(g);
+    byTag.set(r.name, e);
+  }
+  return [...byTag.entries()]
+    .filter(([, e]) => e.games.length >= TAG_MIN_GAMES)
+    .map(([name, e]) => ({ name, kind: e.kind, ...score(e.games) }))
+    .sort((a, b) => b.games - a.games || a.name.localeCompare(b.name));
 }
 
 /** Everything about one opponent: my record, their openings and castles, recent form. */

@@ -2,6 +2,7 @@
 // their openings and castles, the positions I reach most often against them,
 // my costliest moves against them, and room for a plan. It goes into the
 // "Opponents" notebook; boards point at the library like review notes.
+import { t } from "./lang.js";
 import { Library, GameListItem } from "./library.js";
 import { sfenKey } from "./db.js";
 import { playerProfile } from "./stats.js";
@@ -21,20 +22,20 @@ export function prepNote(lib: Library, opponent: string, today = new Date().toIS
   const p = playerProfile(lib, opponent);
   if (!p.games.length) return null;
   const games = p.games;
-  const title = `対策 vs ${opponent}`;
-  const lines: string[] = [`# ${title}`, "", `Written ${today}.`, ""];
+  const title = t("prep.vs", { opponent });
+  const lines: string[] = [`# ${title}`, "", t("prep.written", { today }), ""];
 
-  const t = p.totals;
-  const facts = [`${t.games} game${t.games === 1 ? "" : "s"}`, `${t.wins}勝 ${t.losses}敗${t.draws ? ` ${t.draws}分` : ""}`, `my win rate ${pct(t.wins, t.losses)}`];
-  if (p.form) facts.push(`recent form ${p.form} (newest first)`);
-  if (p.theirRating) facts.push(`their rating ${p.theirRating}`);
-  if (p.meanAccuracy !== null) facts.push(`my accuracy ${p.meanAccuracy.toFixed(1)}%`);
+  const totals = p.totals;
+  const facts = [t("prep.game", { games: totals.games }, totals.games), `${totals.wins}勝 ${totals.losses}敗${totals.draws ? ` ${totals.draws}分` : ""}`, t("prep.myWinRate", { pct: pct(totals.wins, totals.losses) })];
+  if (p.form) facts.push(t("prep.recentFormNewestFirst", { form: p.form }));
+  if (p.theirRating) facts.push(t("prep.theirRating", { theirRating: p.theirRating }));
+  if (p.meanAccuracy !== null) facts.push(t("prep.myAccuracy", { meanAccuracy: p.meanAccuracy.toFixed(1) }));
   lines.push(facts.join(" · "), "");
 
   // Their openings and castles, by the side I had.
   const theirOpening = (g: GameListItem) => g.opening || (g.mySide === "black" ? g.white_opening || g.white_style : g.black_opening || g.black_style) || "?";
   const theirCastle = (g: GameListItem) => (g.mySide === "black" ? g.white_castle : g.black_castle) || "–";
-  lines.push("## 相手の作戦 Their openings", "", "| I had | Their opening | Their castle | Games | My score |", "| --- | --- | --- | --- | --- |");
+  lines.push(t("prep.theirOpenings"), "", `| ${[t("prep.iHad"), t("prep.theirOpening"), t("prep.theirCastle"), t("common.games"), t("common.myScore")].join(" | ")} |`, "| --- | --- | --- | --- | --- |");
   const groups = new Map<string, GameListItem[]>();
   for (const g of games) {
     const k = `${g.mySide}|${theirOpening(g)}|${theirCastle(g)}`;
@@ -90,18 +91,24 @@ export function prepNote(lib: Library, opponent: string, today = new Date().toIS
     if (shown.length === 3) break;
   }
   if (shown.length) {
-    lines.push("## よく現れる局面 Positions I keep reaching", "");
+    lines.push(t("prep.positionsIKeepReaching"), "");
     for (const e of shown) {
       const usual = [...e.moves.entries()].sort((a, b) => b[1].n - a[1].n)[0];
       const loss = mean(usual[1].losses);
-      const best = e.best && e.best !== usual[0] ? `; the engine prefers ${moveText(e.sfen, e.best)}` : e.best ? "; the engine agrees" : "";
+      const best = e.best && e.best !== usual[0] ? t("prep.theEnginePrefers", { moveText: moveText(e.sfen, e.best) }) : e.best ? t("prep.theEngineAgrees") : "";
       lines.push(
-        `### ${e.ply}手目 · reached in ${e.games.size} games`,
+        t("prep.reachedInGames", { ply: e.ply, games: e.games.size }),
         "",
         `:::shogi-view{game=${e.gameId} ply=${e.ply}}`,
         ":::",
         "",
-        `I usually play ${usual[1].text} (${usual[1].n} of ${e.games.size}${loss !== null ? `, −${loss.toFixed(1)} a move` : ""})${best}.`,
+        [
+          t("prep.iUsuallyPlayOf", { usual: usual[1].text, usual2: usual[1].n, games: e.games.size }),
+          loss !== null ? t("prep.itCostsOnAverage", { loss: loss.toFixed(1) }) : "",
+          best,
+        ]
+          .filter(Boolean)
+          .join(" "),
         "",
       );
     }
@@ -109,20 +116,20 @@ export function prepNote(lib: Library, opponent: string, today = new Date().toIS
 
   const worst = all.filter((r) => isMine(r) && r.loss !== null && (r.level >= 3 || r.missed)).sort((a, b) => b.loss! - a.loss!).slice(0, 3);
   if (worst.length) {
-    lines.push("## 悪手 My costliest moves against them", "");
+    lines.push(t("prep.myCostliestMovesAgainstThem"), "");
     for (const r of worst) {
       const g = games.find((x) => x.id === r.game_id)!;
-      const what = r.missed === "mate" ? ", missed mate" : r.missed === "win" ? ", missed win" : "";
+      const what = r.missed === "mate" ? t("prep.missedMate") : r.missed === "win" ? t("prep.missedWin") : "";
       lines.push(`### ${g.date.slice(0, 10)}, ${r.ply}手目 ${r.text}（−${Math.round(r.loss!)}%${what}）`, "", `:::shogi-view{game=${r.game_id} ply=${r.ply - 1}}`, ":::", "");
     }
-    lines.push(`[Review my cards from these games](#/review?opponent=${encodeURIComponent(opponent)})`, "");
+    lines.push(`[${t("prep.reviewMyCardsFromThese")}](#/review?opponent=${encodeURIComponent(opponent)})`, "");
   }
 
-  lines.push("## 対局 Recent games", "");
+  lines.push(t("prep.recentGames"), "");
   for (const g of games.slice(0, 10)) {
     const res = { win: "勝", loss: "負", draw: "分" }[g.myResult as "win"] ?? "–";
     lines.push(`- [${g.date.slice(0, 10)}](#/game/${g.id}) ${mark(g.mySide)} ${res} · ${g.strategy || "?"}${g.mistakes ? ` · 悪手 ${g.mistakes}` : ""}`);
   }
-  lines.push("", "## 作戦 Plan", "", "- ", "");
+  lines.push("", t("prep.plan"), "", "- ", "");
   return { title, body: lines.join("\n") };
 }

@@ -3,21 +3,23 @@
 // cards with their review history, and notebook pages are copied over.
 // Settings are left alone. Works across app versions since the backup is
 // opened with the same migrations.
+import { t } from "./lang.js";
 import { Db } from "./db.js";
 import { Library } from "./library.js";
 import { importRecordFromText } from "../core/recordFile.js";
 import { hasVariations, recordToTree } from "../core/movetree.js";
+import { LessonProgress, mergeProgress } from "./lessons.js";
 import { mergeVariations } from "./records.js";
 
-export type RestoreResult = { games: number; added: number; cards: number; reviews: number; pages: number; studies: number };
+export type RestoreResult = { games: number; added: number; cards: number; reviews: number; pages: number; studies: number; lessons: number };
 
 export function mergeBackup(lib: Library, backupPath: string): RestoreResult {
   const src = new Db(backupPath);
   const db = lib.db;
-  const result: RestoreResult = { games: 0, added: 0, cards: 0, reviews: 0, pages: 0, studies: 0 };
+  const result: RestoreResult = { games: 0, added: 0, cards: 0, reviews: 0, pages: 0, studies: 0, lessons: 0 };
   try {
     const tables = new Set(src.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name));
-    if (!tables.has("games") || !tables.has("plies")) throw new Error("This file is not a Kifu Study library.");
+    if (!tables.has("games") || !tables.has("plies")) throw new Error(t("server.thisFileIsNotA"));
 
     const gameMap = new Map<number, number>();
     for (const g of src.all<{ id: number; original_text: string; file_name: string; notes: string; analysis_status: string; analysis_engine: string }>(
@@ -39,14 +41,14 @@ export function mergeBackup(lib: Library, backupPath: string): RestoreResult {
         for (const t of src.all<{ tag: string }>("SELECT tag FROM tags WHERE game_id = ?", g.id)) db.run("INSERT OR IGNORE INTO tags (game_id, tag) VALUES (?, ?)", r.id, t.tag);
         // Engine analysis and comments, where the current copy has none.
         if (g.analysis_status === "done") {
-          for (const p of src.all<{ ply: number; score: number | null; mate: number | null; best_usi: string; pv: string; eval_source: string; comment: string; threat_usi: string }>(
-            "SELECT ply, score, mate, best_usi, pv, eval_source, comment, threat_usi FROM plies WHERE game_id = ?",
+          for (const p of src.all<{ ply: number; score: number | null; mate: number | null; best_usi: string; pv: string; eval_source: string; comment: string; threat_usi: string; tsumero: string }>(
+            "SELECT ply, score, mate, best_usi, pv, eval_source, comment, threat_usi, tsumero FROM plies WHERE game_id = ?",
             g.id,
           )) {
             db.run(
-              `UPDATE plies SET score = ?, mate = ?, best_usi = ?, pv = ?, eval_source = ?, threat_usi = ?
+              `UPDATE plies SET score = ?, mate = ?, best_usi = ?, pv = ?, eval_source = ?, threat_usi = ?, tsumero = ?
                WHERE game_id = ? AND ply = ? AND eval_source != 'engine'`,
-              p.score, p.mate, p.best_usi, p.pv, p.eval_source, p.threat_usi, r.id, p.ply,
+              p.score, p.mate, p.best_usi, p.pv, p.eval_source, p.threat_usi, p.tsumero, r.id, p.ply,
             );
           }
           db.run(
@@ -112,6 +114,23 @@ export function mergeBackup(lib: Library, backupPath: string): RestoreResult {
       });
     }
 
+    // Practice results; a position judged here already keeps its own judgement.
+    db.tx(() => {
+      if (tables.has("judgements")) {
+        for (const j of src.all<{ game_id: number; ply: number; at: number; guess: number; actual: number }>("SELECT * FROM judgements")) {
+          const gid = gameMap.get(j.game_id);
+          if (gid) db.run("INSERT OR IGNORE INTO judgements (game_id, ply, at, guess, actual) VALUES (?,?,?,?,?)", gid, j.ply, j.at, j.guess, j.actual);
+        }
+      }
+      if (tables.has("recalls")) {
+        for (const r of src.all<{ game_id: number; at: number; side: string; asked: number; missed: string }>("SELECT * FROM recalls ORDER BY id")) {
+          const gid = gameMap.get(r.game_id);
+          if (!gid || db.get("SELECT 1 FROM recalls WHERE game_id = ? AND at = ?", gid, r.at)) continue;
+          db.run("INSERT INTO recalls (game_id, at, side, asked, missed) VALUES (?,?,?,?,?)", gid, r.at, r.side, r.asked, r.missed);
+        }
+      }
+    });
+
     // Saved studies, before pages so embedded ones can be re-pointed. One with the
     // same title, start and tree already here is the same study.
     const studyMap = new Map<number, number>();
@@ -143,6 +162,13 @@ export function mergeBackup(lib: Library, backupPath: string): RestoreResult {
             }
           }
         }
+      });
+    }
+
+    // Lessons: whichever library got further.
+    if (tables.has("lesson_progress")) {
+      db.tx(() => {
+        for (const l of src.all<LessonProgress>("SELECT * FROM lesson_progress")) if (mergeProgress(db, l)) result.lessons++;
       });
     }
 

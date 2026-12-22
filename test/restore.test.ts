@@ -112,3 +112,30 @@ it("restores studies and re-points notebook pages that embed them", async () => 
   expect((await b.api("GET", `/api/pages/${pages[0].id}`)).body).toContain(`shogi-study{id=${restored.id}}`);
   expect(await restore()).toMatchObject({ studies: 0, pages: 0 });
 }, 30000);
+
+it("keeps lesson progress, and merges whichever library got further", async () => {
+  const a = await start();
+  expect(await a.api("GET", "/api/lessons")).toEqual([]);
+  await a.api("PUT", "/api/lessons/board", { step: 2 });
+  // Going back to an earlier step doesn't lose the place.
+  expect(await a.api("PUT", "/api/lessons/board", { step: 1 })).toMatchObject({ lesson: "board", step: 2, done_at: null });
+  await a.api("PUT", "/api/lessons/check", { step: 4, done: true });
+  // Doing a finished lesson again leaves it finished.
+  expect((await a.api("PUT", "/api/lessons/check", { step: 0 })).done_at).toBeGreaterThan(0);
+  await expect(a.api("PUT", "/api/lessons/nope", { step: 0 })).rejects.toThrow(/not found/);
+  await expect(a.api("PUT", "/api/lessons/board", { step: 99 })).rejects.toThrow(/no such step/);
+  await expect(a.api("PUT", "/api/lessons/board", {})).rejects.toThrow(/no such step/);
+  const backup = Buffer.from(await (await fetch(`${a.base}/api/backup`)).arrayBuffer());
+
+  const b = await start();
+  await b.api("PUT", "/api/lessons/board", { step: 3, done: true });
+  await b.api("PUT", "/api/lessons/check", { step: 1 });
+  const restore = async () => (await fetch(`${b.base}/api/restore`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: backup })).json();
+  expect(await restore()).toMatchObject({ lessons: 1 });
+  const got = Object.fromEntries((await b.api("GET", "/api/lessons")).map((l: { lesson: string }) => [l.lesson, l]));
+  expect(got.board).toMatchObject({ step: 3 });
+  expect(got.board.done_at).toBeGreaterThan(0);
+  expect(got.check).toMatchObject({ step: 4 });
+  expect(got.check.done_at).toBeGreaterThan(0);
+  expect(await restore()).toMatchObject({ lessons: 0 });
+}, 30000);

@@ -1,5 +1,7 @@
 // Streamed engine search over /api/live (server-sent events). The search runs
 // until its time limit or until the returned stop function is called.
+import { lang, t } from "./lang";
+
 export type LiveLine = {
   multipv: number;
   pv: string[];
@@ -18,7 +20,7 @@ export function liveSearch(
   params: { sfen: string; moves?: string[]; multipv?: number; maxMs?: number },
   on: { update: (r: LiveResult) => void; error?: (message: string) => void },
 ): () => void {
-  const q = new URLSearchParams({ sfen: params.sfen, multipv: String(params.multipv ?? 1), maxMs: String(params.maxMs ?? 10_000) });
+  const q = new URLSearchParams({ sfen: params.sfen, multipv: String(params.multipv ?? 1), maxMs: String(params.maxMs ?? 10_000), lang: lang.value });
   if (params.moves?.length) q.set("moves", params.moves.join(" "));
   const es = new EventSource("/api/live?" + q.toString());
   let finished = false;
@@ -43,7 +45,7 @@ export function liveSearch(
   es.onerror = () => {
     if (finished) return;
     close();
-    on.error?.("Lost the connection to the engine.");
+    on.error?.(t("live.lostTheConnectionToThe"));
   };
   return close;
 }

@@ -1,75 +1,74 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>定跡 Explorer <span class="muted" style="font-size: 15px">moves from my own games</span></h1>
-      <a class="btn small" href="#/repertoire">定跡ドリル Drill my openings</a>
-      <div class="chips" role="group" aria-label="My side">
+    <PageHead :title="$t('common.openings')" jp="定跡">
+      <template #sub>{{ $t("explorer.everyMoveFromYourOwn") }}</template>
+      <a class="btn" href="#/repertoire">{{ $t("explorer.drillMyOpenings") }}</a>
+      <div class="chips" role="group" :aria-label="$t('common.mySide')">
         <button v-for="o in sides" :key="o.value" type="button" class="chip" :class="{ on: side === o.value }" @click="setSide(o.value)">{{ o.label }}</button>
       </div>
       <span v-if="opponent" class="chip on opp">
-        vs {{ opponent }}
-        <a :href="'#/' + link(moves, side, '')" aria-label="Show games against everyone">×</a>
+        {{ $t("common.vs3", { opponent }) }} <a :href="'#/' + link(moves, side, '')" :aria-label="$t('explorer.showGamesAgainstEveryone')">×</a>
       </span>
-    </div>
+    </PageHead>
 
     <div class="layout">
       <div class="board-col">
         <ShogiBoard :sfen="sfen" :last-move="lastMove" :arrows="arrows" :flip="side === 'white'" allow-move :max-height="620" @move="play" />
         <div class="nav-row">
-          <button type="button" class="btn" :disabled="!moves.length" @click="setMoves([])">|◀ Start</button>
-          <button type="button" class="btn" :disabled="!moves.length" @click="setMoves(moves.slice(0, -1))">◀ Back</button>
-          <span class="muted small">Click a move in the table or play one on the board.</span>
+          <button type="button" class="btn" :disabled="!moves.length" @click="setMoves([])"><Icon name="first_page" />{{ $t("explorer.start") }}</button>
+          <button type="button" class="btn" :disabled="!moves.length" @click="setMoves(moves.slice(0, -1))"><Icon name="chevron_left" />{{ $t("explorer.back") }}</button>
+          <span class="muted small">{{ $t("explorer.clickAMoveInThe") }}</span>
         </div>
       </div>
 
       <div class="side-col">
-        <div class="crumbs panel">
+        <div class="crumbs">
           <a href="#" :class="{ on: !moves.length }" @click.prevent="setMoves([])">開始局面</a>
           <a v-for="(c, i) in crumbs" :key="i" href="#" :class="{ on: i === crumbs.length - 1 }" @click.prevent="setMoves(moves.slice(0, i + 1))">
             <span class="muted">{{ i + 1 }}</span> {{ c }}
           </a>
         </div>
 
-        <div v-if="!data" class="empty">Loading…</div>
+        <div v-if="!data" class="empty">{{ $t("common.loading") }}</div>
         <template v-else>
           <div class="summary">
             <div>
-              <div class="cap">Games here</div>
+              <div class="cap">{{ $t("explorer.gamesHere") }}</div>
               <div class="stat">{{ data.games }}</div>
             </div>
             <div v-if="data.games">
-              <div class="cap">My score</div>
+              <div class="cap">{{ $t("common.myScore") }}</div>
               <div class="stat">{{ pct(data) }}<small>%</small></div>
               <div class="muted small">{{ data.wins }}勝 {{ data.losses }}敗 {{ data.draws }}分</div>
             </div>
             <div v-if="data.engine">
-              <div class="cap">Engine</div>
+              <div class="cap">{{ $t("common.engine") }}</div>
               <div class="stat" style="font-size: 22px">{{ evalText(data.engine.score, data.engine.mate) }}</div>
-              <div class="muted small">best {{ data.engine.bestText || "—" }}</div>
+              <div class="muted small">{{ $t("explorer.best", { bestText: data.engine.bestText || "—" }) }}</div>
             </div>
           </div>
 
           <div v-if="!data.moves.length" class="empty">
-            {{ data.games ? "The games that reached this position end here." : "None of your games reached this position." }}
+            {{ data.games ? $t("explorer.theGamesThatReachedThis") : $t("explorer.noneOfYourGamesReached") }}
           </div>
           <table v-else class="grid moves">
             <thead>
               <tr>
-                <th>Move</th>
-                <th style="text-align: right">Games</th>
-                <th>My result</th>
-                <th title="Average win-rate loss when I played it">My loss</th>
-                <th>Last</th>
+                <th>{{ $t("explorer.move") }}</th>
+                <th style="text-align: right">{{ $t("common.gamesNav") }}</th>
+                <th>{{ $t("explorer.myResult") }}</th>
+                <th :title="$t('explorer.averageWinRateLossWhen')">{{ $t("explorer.myLoss") }}</th>
+                <th>{{ $t("explorer.last") }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="m in data.moves" :key="m.usi" class="row" @click="play(m.usi)">
                 <td class="serif mv">
                   {{ m.text }}
-                  <span v-if="data.engine?.bestUsi === m.usi" class="tag" title="Engine's best move">最善</span>
-                  <span v-if="bookUsis.has(m.usi)" class="tag" title="In the opening book">定跡</span>
+                  <span v-if="data.engine?.bestUsi === m.usi" class="tag" :title="$t('explorer.enginesBestMove')">{{ $t("common.best") }}</span>
+                  <span v-if="bookUsis.has(m.usi)" class="tag" :title="$t('explorer.inTheOpeningBook')">定跡</span>
                 </td>
-                <td style="text-align: right">{{ m.games }}<span v-if="m.mine && m.mine !== m.games" class="muted small"> ({{ m.mine }} mine)</span></td>
+                <td style="text-align: right">{{ m.games }}<span v-if="m.mine && m.mine !== m.games" class="muted small"> {{ $t("explorer.mine", { mine: m.mine }) }}</span></td>
                 <td>
                   <span class="score" :title="`${m.wins}勝 ${m.losses}敗 ${m.draws}分`">
                     <span class="w" :style="{ flex: m.wins }"></span><span class="d" :style="{ flex: m.draws }"></span><span class="l" :style="{ flex: m.losses }"></span>
@@ -77,22 +76,22 @@
                   <span class="small">{{ m.wins }}-{{ m.losses }}<template v-if="m.draws">-{{ m.draws }}</template></span>
                 </td>
                 <td :class="lossClass(m.myAvgLoss)">{{ m.myAvgLoss == null ? "—" : m.myAvgLoss.toFixed(1) }}</td>
-                <td class="muted small">{{ m.lastDate || "" }}</td>
+                <td class="muted small">{{ (m.lastDate || "").slice(0, 10) }}</td>
               </tr>
             </tbody>
           </table>
 
           <div v-if="bookOnly.length" class="book-only">
-            <span class="cap">Book moves you haven't played here</span>
+            <span class="cap">{{ $t("explorer.bookMovesYouHaventPlayed") }}</span>
             <button v-for="b in bookOnly" :key="b.usi" type="button" class="chip" @click="play(b.usi)">{{ b.text }}<span v-if="b.count" class="muted"> ×{{ b.count }}</span></button>
           </div>
 
           <div v-if="gamesHere.length" class="here-games">
-            <div class="cap" style="margin-bottom: 6px">Games through this position</div>
+            <div class="cap" style="margin-bottom: 6px">{{ $t("explorer.gamesThroughThisPosition") }}</div>
             <a v-for="g in gamesHere.slice(0, 30)" :key="g.gameId" :href="`#/game/${g.gameId}?ply=${g.ply}`" class="game-link">
-              <span class="res" :class="g.game.myResult || 'none'" style="width: 22px; height: 22px; font-size: 12px">{{ resultChar(g.game.myResult) }}</span>
+              <span class="res" :class="g.game.myResult || 'none'">{{ resultChar(g.game.myResult) }}</span>
               <span>{{ g.game.date || "—" }}</span>
-              <span class="muted">vs {{ g.game.opponent || `${g.game.black} – ${g.game.white}` }}</span>
+              <span class="muted">{{ $t("common.vs3", { opponent: g.game.opponent || `${g.game.black} – ${g.game.white}` }) }}</span>
               <span class="muted">{{ g.game.strategy }}</span>
             </a>
           </div>
@@ -107,9 +106,12 @@
 // the URL (#/explorer?sfen=…&moves=7g7f,3c3d&side=black) so positions can be linked.
 import { computed, ref, watch } from "vue";
 import { InitialPositionSFEN, Position, formatMove } from "tsshogi";
+import PageHead from "../components/PageHead.vue";
 import { api, evalText, GameListItem, resultChar } from "../api";
 import { go, route } from "../router";
 import ShogiBoard from "../components/ShogiBoard.vue";
+import { t } from "../lang";
+import Icon from "../components/Icon.vue";
 
 type Move = { usi: string; text: string; games: number; wins: number; losses: number; draws: number; mine: number; myAvgLoss: number | null; lastDate: string };
 type Result = {
@@ -123,9 +125,9 @@ type Result = {
 };
 
 const sides = [
-  { value: "", label: "Any side" },
-  { value: "black", label: "☗ as 先手" },
-  { value: "white", label: "☖ as 後手" },
+  { value: "", label: t("explorer.anySide") },
+  { value: "black", label: t("explorer.asSente") },
+  { value: "white", label: t("explorer.asGote") },
 ];
 
 const startSfen = computed(() => route.query.get("sfen") || InitialPositionSFEN.STANDARD);
@@ -170,12 +172,12 @@ watch(
     ]);
     if (my !== seq) return;
     data.value = r;
-    gamesHere.value = hits.filter((h) => (!side.value || h.game.mySide === side.value) && (!opponent.value || h.game.opponent === opponent.value));
+    gamesHere.value = hits.sort((a, b) => b.game.date.localeCompare(a.game.date)).filter((h) => (!side.value || h.game.mySide === side.value) && (!opponent.value || h.game.opponent === opponent.value));
   },
   { immediate: true },
 );
 
-type BookMove = { usi: string; text: string; count: number | null };
+type BookMove = { usi: string; text: string; count: number | null; score: number | null; choice: boolean };
 const bookMoves = ref<BookMove[]>([]);
 watch(
   sfen,
@@ -188,8 +190,8 @@ watch(
   },
   { immediate: true },
 );
-const bookUsis = computed(() => new Set(bookMoves.value.map((b) => b.usi)));
-const bookOnly = computed(() => bookMoves.value.filter((b) => !data.value?.moves.some((m) => m.usi === b.usi)).slice(0, 6));
+const bookUsis = computed(() => new Set(bookMoves.value.filter((b) => b.choice).map((b) => b.usi)));
+const bookOnly = computed(() => bookMoves.value.filter((b) => b.choice && !data.value?.moves.some((m) => m.usi === b.usi)).slice(0, 6));
 
 const arrows = computed(() => (data.value?.moves ?? []).slice(0, 3).map((m) => ({ usi: m.usi })));
 
@@ -223,14 +225,6 @@ function lossClass(l: number | null) {
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 16px;
-}
 .chips {
   display: flex;
   gap: 8px;
@@ -238,8 +232,8 @@ function lossClass(l: number | null) {
 }
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 36px;
   align-items: start;
 }
 @media (max-width: 1000px) {
@@ -254,23 +248,21 @@ function lossClass(l: number | null) {
   flex-wrap: wrap;
   margin-top: 10px;
 }
-.small {
-  font-size: 12px;
-}
 .crumbs {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
-  padding: 10px 12px;
-  margin-bottom: 14px;
-  font-size: 13px;
+  padding: 10px 14px;
+  background: var(--panel-2);
+  border-radius: 6px;
+  margin-bottom: 18px;
 }
 .crumbs a {
   color: var(--text);
   text-decoration: none;
 }
 .crumbs a.on {
-  color: var(--gold-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 .summary {
@@ -299,14 +291,14 @@ function lossClass(l: number | null) {
   background: var(--draw);
 }
 .score .l {
-  background: var(--loss);
+  background: var(--lost);
 }
 td.bad {
-  color: var(--loss);
+  color: var(--bad);
   font-weight: 600;
 }
 td.meh {
-  color: var(--gold);
+  font-weight: 700;
 }
 .book-only {
   display: flex;

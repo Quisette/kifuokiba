@@ -1,34 +1,39 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>検討盤 Study board</h1>
+    <PageHead :title="$t('common.studyBoard')" jp="検討盤">
+      <template #sub>{{ $t("board.playBothSidesFromAny") }}</template>
       <span v-if="studyId" class="study-title">
-        <label class="sr-only" for="study-title">Study title</label>
+        <span class="muted small" role="status">{{ { saving: $t("common.saving"), saved: $t("board.saved"), error: $t("board.couldntSave"), "": "" }[saveState] }}</span>
+        <label class="sr-only" for="study-title">{{ $t("board.studyTitle") }}</label>
         <input id="study-title" v-model="studyTitle" class="serif" />
-        <span class="muted small" role="status">{{ { saving: "Saving…", saved: "Saved", error: "Couldn't save", "": "" }[saveState] }}</span>
+        <a class="btn primary" :href="`#/drill/${studyId}?side=${drillSide}`" :title="$t('board.practiseTheStudysMovesFor')">{{ $t("board.drillThisStudy") }}</a>
       </span>
-      <span class="muted">Play both sides from any position. A different move starts a variation; the engine looks at each new position.</span>
-      <a v-if="backHref" class="btn small" :href="backHref">← Back to the game</a>
-    </div>
+      <form v-else class="study-title" @submit.prevent="createStudy">
+        <label class="sr-only" for="new-study-title">{{ $t("board.studyTitle") }}</label>
+        <input id="new-study-title" v-model="newTitle" :placeholder="$t('board.titleEG4')" />
+        <button type="submit" class="btn primary">{{ $t("board.saveStudy") }}</button>
+      </form>
+      <a v-if="backHref" class="btn" :href="backHref">{{ backHref === "#/joseki" ? $t("board.backToTheOpenings") : $t("common.backToTheGame") }}</a>
+    </PageHead>
 
     <form class="setup" @submit.prevent="loadInput">
-      <label class="sr-only" for="board-input">Position or kifu</label>
+      <label class="sr-only" for="board-input">{{ $t("board.positionOrKifu") }}</label>
       <input
         id="board-input"
         v-model="input"
-        placeholder="Paste an SFEN, a USI position (position startpos moves 7g7f …) or a kifu"
+        :placeholder="$t('board.pasteAnSfenAUsi')"
         autocomplete="off"
         spellcheck="false"
       />
-      <button type="submit" class="btn" :disabled="!input.trim()">Set up</button>
-      <button type="button" class="btn" @click="reset">Initial position</button>
+      <button type="submit" class="btn" :disabled="!input.trim()">{{ $t("board.setUp") }}</button>
+      <button type="button" class="btn" @click="reset">{{ $t("board.initialPosition") }}</button>
     </form>
     <div v-if="inputError" class="error" role="alert">{{ inputError }}</div>
 
     <div class="layout">
       <section class="board-col">
         <div class="board-wrap">
-          <div class="evalbar" role="img" :aria-label="`Evaluation bar: sente ${barPct.toFixed(0)}%`" :title="`☗ ${barPct.toFixed(0)}%`">
+          <div class="evalbar" role="img" :aria-label="$t('common.evaluationBarSente', { barPct: barPct.toFixed(0) })" :title="`☗ ${barPct.toFixed(0)}%`">
             <span class="w" :style="{ flex: flip ? barPct : 100 - barPct }"></span>
             <span class="b" :style="{ flex: flip ? 100 - barPct : barPct }"></span>
           </div>
@@ -48,66 +53,65 @@
           </div>
         </div>
         <div v-if="editing" class="nav">
-          <button type="button" class="btn" @click="flip = !flip">Flip 反転</button>
-          <span class="here muted">Editing the position</span>
+          <button type="button" class="btn" @click="flip = !flip">{{ $t("common.flip") }}</button>
+          <span class="here muted">{{ $t("board.editingThePosition") }}</span>
         </div>
         <div v-else class="nav">
-          <button type="button" class="btn" aria-label="Start position" @click="cursor = 0">|◀</button>
-          <button type="button" class="btn" aria-label="Previous move" @click="step(-1)">◀</button>
-          <button type="button" class="btn" aria-label="Next move" @click="step(1)">▶</button>
-          <button type="button" class="btn" aria-label="Last move" @click="cursor = line.length - 1">▶|</button>
-          <button type="button" class="btn" @click="flip = !flip">Flip 反転</button>
-          <span class="here serif">{{ cursor ? `${shown.ply}手目 ${shown.text}` : "開始局面" }}</span>
+          <button type="button" class="btn" :aria-label="$t('board.startPosition')" @click="cursor = 0"><Icon name="first_page" /></button>
+          <button type="button" class="btn" :aria-label="$t('common.previousMove')" @click="step(-1)"><Icon name="chevron_left" /></button>
+          <button type="button" class="btn" :aria-label="$t('common.nextMove')" @click="step(1)"><Icon name="chevron_right" /></button>
+          <button type="button" class="btn" :aria-label="$t('common.lastMove')" @click="cursor = line.length - 1"><Icon name="last_page" /></button>
+          <button type="button" class="btn" @click="flip = !flip">{{ $t("common.flip") }}</button>
+          <span class="here serif">{{ cursor ? `${nth(shown.ply)} ${shown.text}` : $t("common.start") }}</span>
         </div>
       </section>
 
       <section class="panel moves-col">
-        <div class="cap" style="padding: 12px 14px 6px">棋譜 Moves</div>
-        <ol class="moves" aria-label="棋譜 Moves">
+        <ol class="moves" :aria-label="$t('common.moves2')">
           <li v-for="(p, i) in line" :key="i" :class="{ on: i === cursor, side: p.index > 0 }" :data-index="i" @click="cursor = i">
             <span class="n">{{ i ? p.ply : "" }}</span>
             <span class="m serif">{{ i ? p.text : "開始局面" }}</span>
-            <span v-if="p.node.comment" class="cm" title="Has a comment">✎</span>
+            <span v-if="p.node.comment" class="cm" :title="$t('board.hasAComment')"><Icon name="edit_note" /></span>
             <button
               v-for="a in p.alts"
               :key="a.index"
               type="button"
               class="alt-mark"
-              :title="`Switch to the variation ${a.text}`"
+              :title="$t('common.switchToTheVariation', { a: a.text })"
               @click.stop="switchTo(i, a.index)"
             >
-              変 {{ a.text }}
+              {{ $t("common.branch", { move: a.text }) }}
             </button>
             <span class="ev">{{ i && evalOf(p.sfen) ? evalText(evalOf(p.sfen)!.score ?? null, evalOf(p.sfen)!.mate ?? null) : "" }}</span>
           </li>
         </ol>
         <div v-if="!editing" class="row pad">
-          <button type="button" class="btn small" :disabled="onMainLine" title="Make the line up to here the main line" @click="makeMain">Make main line</button>
-          <button type="button" class="btn small" :disabled="cursor === 0" title="Delete this move and everything after it" @click="deleteVariation">Delete variation</button>
-          <button type="button" class="btn small" :disabled="cursor >= line.length - 1" title="Delete the moves after this one" @click="cutHere">Delete after here</button>
+          <button type="button" class="btn small" :disabled="onMainLine" :title="$t('board.makeTheLineUpTo')" @click="makeMain">{{ $t("board.makeMainLine") }}</button>
+          <button type="button" class="btn small" :disabled="cursor === 0" :title="$t('board.deleteThisMoveAndEverything')" @click="deleteVariation">{{ $t("board.deleteVariation") }}</button>
+          <button type="button" class="btn small" :disabled="cursor >= line.length - 1" :title="$t('board.deleteTheMovesAfterThis')" @click="cutHere">{{ $t("board.deleteAfterHere") }}</button>
         </div>
         <div v-if="!editing" class="comment">
-          <label class="cap" for="board-comment">コメント Comment · {{ cursor ? `${shown.ply}手目 ${shown.text}` : "start position" }}</label>
-          <textarea id="board-comment" v-model="comment" rows="3" placeholder="Why this move, what to remember…"></textarea>
+          <label class="cap" for="board-comment">{{ $t("board.commentOn", { cursor: cursor ? `${shown.ply}手目 ${shown.text}` : $t("board.theStart") }) }}</label>
+          <textarea id="board-comment" v-model="comment" rows="3" :placeholder="$t('board.whyThisMoveWhatTo')"></textarea>
         </div>
       </section>
 
       <section v-if="editing" class="side-col">
         <div class="panel box edit">
-          <div class="cap">局面編集 Edit position</div>
+          <div class="cap">{{ $t("board.editThePosition") }}</div>
           <p class="muted small">
-            Drag pieces between the board and the stands. Double-click or right-click a piece to promote it or turn it to the other side. Pieces not in play wait on ☖'s stand.
+            {{ $t("board.dragPiecesBetweenTheBoard") }}
           </p>
           <label class="field">
-            Start from
+            {{ $t("board.startFrom") }}
             <select v-model="template" @change="applyTemplate">
-              <option value="">— keep the current position —</option>
+              <option value="">{{ $t("board.keepTheCurrentPosition") }}</option>
               <option v-for="t in TEMPLATES" :key="t.sfen" :value="t.sfen">{{ t.label }}</option>
             </select>
           </label>
           <div class="field">
-            <span>To move</span>
-            <div class="row" role="group" aria-label="Side to move">
+            <span>{{ $t("board.toMove") }}</span>
+            <div class="row" role="group" :aria-label="$t('board.sideToMove')">
               <button type="button" class="chip" :class="{ on: editColor === 'black' }" :aria-pressed="editColor === 'black'" @click="setColor('black')">☗ 先手</button>
               <button type="button" class="chip" :class="{ on: editColor === 'white' }" :aria-pressed="editColor === 'white'" @click="setColor('white')">☖ 後手</button>
             </div>
@@ -116,30 +120,30 @@
             <li v-for="p in problems" :key="p">{{ p }}</li>
           </ul>
           <div class="row">
-            <button type="button" class="btn primary" :disabled="problems.length > 0" @click="finishEdit">Done</button>
-            <button type="button" class="btn" @click="editing = false">Cancel</button>
+            <button type="button" class="btn primary" :disabled="problems.length > 0" @click="finishEdit">{{ $t("board.done") }}</button>
+            <button type="button" class="btn" @click="editing = false">{{ $t("common.cancel") }}</button>
           </div>
-          <div class="muted small">Done starts a new study from this position; the moves on the board now are dropped.</div>
+          <div class="muted small">{{ $t("board.doneStartsANewStudy") }}</div>
         </div>
       </section>
 
       <section v-else class="side-col">
         <div class="panel box">
-          <div class="cap">検討 Engine</div>
+          <div class="cap">{{ $t("common.engine") }}</div>
           <template v-if="!engineSet">
-            <div class="muted">Set a USI engine in <a href="#/settings">Settings</a> to see evaluations.</div>
+            <div class="muted">{{ $t("board.setAUsiEngineIn") }} <a href="#/settings">{{ $t("common.settings") }}</a> {{ $t("board.toSeeEvaluations") }}</div>
           </template>
           <template v-else>
             <div v-if="current" class="big">
               <span class="serif">{{ moverWin }}%</span>
-              <span class="muted">{{ evalText(topScore ?? null, topMate ?? null) }} · {{ sideToMove === "black" ? "☗" : "☖" }} to move</span>
+              <span class="muted">{{ $t("board.toMove2", { evalText: evalText(topScore ?? null, topMate ?? null), sideToMove: sideToMove === "black" ? "☗" : "☖" }) }}</span>
             </div>
-            <div v-else class="muted">{{ running ? "Thinking…" : "No evaluation yet." }}</div>
+            <div v-else class="muted">{{ running ? $t("board.thinking") : $t("board.noEvaluationYet") }}</div>
             <div class="depth muted">
-              <template v-if="current?.lines[0]?.depth">depth {{ current.lines[0].depth }} · {{ (current.elapsedMs / 1000).toFixed(1) }}s</template>
+              <template v-if="current?.lines[0]?.depth">{{ $t("board.depthS", { depth: current.lines[0].depth, n: (current.elapsedMs / 1000).toFixed(1) }) }}</template>
               <span v-if="running" class="pulse" aria-hidden="true"></span>
-              <button v-if="running" type="button" class="btn small" @click="stopSearch">Stop</button>
-              <button v-else-if="current && !current.done" type="button" class="btn small" @click="restart">Think again</button>
+              <button v-if="running" type="button" class="btn small" @click="stopSearch">{{ $t("common.stop") }}</button>
+              <button v-else-if="current && !current.done" type="button" class="btn small" @click="restart">{{ $t("board.thinkAgain") }}</button>
             </div>
             <div v-if="current?.lines.length" class="lines">
               <button
@@ -147,7 +151,7 @@
                 :key="l.multipv"
                 type="button"
                 class="lrow"
-                :title="`Play ${l.text.split(' ')[0]}`"
+                :title="$t('board.play', { split: l.text.split(' ')[0] })"
                 @click="l.pv[0] && play(l.pv[0])"
               >
                 <span class="lev">{{ evalText(l.score ?? null, l.mate ?? null) }}</span>
@@ -156,12 +160,12 @@
             </div>
             <ThreatCheck :sfen="shown.sfen" @arrow="(a) => (threat = a)" />
             <label class="field">
-              Think for up to
+              {{ $t("board.thinkForUpTo") }}
               <select v-model.number="maxMs">
-                <option :value="3000">3 s</option>
-                <option :value="10000">10 s</option>
-                <option :value="30000">30 s</option>
-                <option :value="300000">5 min</option>
+                <option :value="3000">{{ $t("common.seconds", { n: 3 }) }}</option>
+                <option :value="10000">{{ $t("common.seconds", { n: 10 }) }}</option>
+                <option :value="30000">{{ $t("common.seconds", { n: 30 }) }}</option>
+                <option :value="300000">{{ $t("board.n5Min") }}</option>
               </select>
             </label>
             <div v-if="engineError" class="error">{{ engineError }}</div>
@@ -169,30 +173,24 @@
         </div>
 
         <div class="panel box">
-          <form v-if="!studyId" class="row" @submit.prevent="createStudy">
-            <label class="sr-only" for="new-study-title">Study title</label>
-            <input id="new-study-title" v-model="newTitle" placeholder="Title, e.g. 角換わり ▲4五桂" />
-            <button type="submit" class="btn primary">Save study</button>
-          </form>
-          <div class="cap">この局面 This position</div>
+          <div class="cap">{{ $t("board.thisPosition") }}</div>
           <div class="row">
-            <button type="button" class="btn" :disabled="line.length < 2 || saving" @click="saveAsGame">Save as game</button>
+            <button type="button" class="btn" :disabled="line.length < 2 || saving" @click="saveAsGame">{{ $t("board.saveAsGame") }}</button>
             <button
               v-if="gameId"
               type="button"
               class="btn"
               :disabled="!(hasAlts || anyComments) || saving"
-              title="Add this board's variations and comments to the game it came from"
+              :title="$t('board.addThisBoardsVariationsAnd')"
               @click="saveIntoGame"
             >
-              Save into the game
+              {{ $t("board.saveIntoTheGame") }}
             </button>
-            <button type="button" class="btn" @click="notebookOpen = true">Add to notebook</button>
-            <a class="btn" :href="practiceHref" title="Play this position out against the engine">Play it out</a>
-            <a class="btn" :href="diagramHref" download>Diagram (.svg)</a>
-            <button type="button" class="btn" @click="copyPosition">Copy position</button>
-            <button type="button" class="btn" @click="startEdit">Edit position</button>
-            <a v-if="studyId" class="btn" :href="`#/drill/${studyId}?side=${drillSide}`" title="Practise the study's moves for one side, spaced over days">Drill this study</a>
+            <button type="button" class="btn" @click="notebookOpen = true">{{ $t("common.addToNotebook") }}</button>
+            <a class="btn" :href="practiceHref" :title="$t('common.playThisPositionOutAgainst')">{{ $t("common.playItOut") }}</a>
+            <a class="btn" :href="diagramHref" download>{{ $t("board.diagramSvg") }}</a>
+            <button type="button" class="btn" @click="copyPosition">{{ $t("board.copyPosition") }}</button>
+            <button type="button" class="btn" @click="startEdit">{{ $t("board.editPosition") }}</button>
           </div>
           <code class="sfen">{{ usiString }}</code>
         </div>
@@ -200,13 +198,13 @@
     </div>
 
     <section v-if="studies.length" class="panel studies">
-      <div class="cap">保存した研究 Saved studies</div>
+      <div class="cap">{{ $t("board.savedStudies") }}</div>
       <ul>
         <li v-for="st in studies" :key="st.id" :class="{ on: st.id === studyId }">
           <a :href="`#/board/${st.id}`" class="serif">{{ st.title }}</a>
-          <span class="muted small">{{ st.moves }} move{{ st.moves === 1 ? "" : "s" }} · {{ new Date(st.updated_at).toLocaleDateString() }}</span>
-          <a class="btn small" :href="`#/drill/${st.id}?side=${st.start_sfen.split(' ')[1] === 'w' ? 'white' : 'black'}`">Drill</a>
-          <button type="button" class="btn small" :aria-label="`Delete the study ${st.title}`" @click="deleteStudy(st)">Delete</button>
+          <span class="muted small">{{ $t("board.move", { moves: st.moves, toLocaleDateString: new Date(st.updated_at).toLocaleDateString(htmlLang) }, st.moves) }}</span>
+          <a class="btn small" :href="`#/drill/${st.id}?side=${st.start_sfen.split(' ')[1] === 'w' ? 'white' : 'black'}`">{{ $t("common.drill") }}</a>
+          <button type="button" class="btn small" :aria-label="$t('board.deleteTheStudy', { title: st.title })" @click="deleteStudy(st)">{{ $t("common.delete") }}</button>
         </li>
       </ul>
     </section>
@@ -222,12 +220,16 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { Color, InitialPositionSFEN, Position, PositionChange, Record as KRecord, RecordFormatType, detectRecordFormat, exportKIF, formatMove, importCSA, importJKFString, importKI2, importKIF } from "tsshogi";
 import { api, evalText, live, toast, winRate } from "../api";
 import { route } from "../router";
+import PageHead from "../components/PageHead.vue";
 import ShogiBoard from "../components/ShogiBoard.vue";
 import AddToNotebook from "../components/AddToNotebook.vue";
 import ThreatCheck from "../components/ThreatCheck.vue";
 import { liveSearch, LiveResult } from "../live";
 import { setupProblems } from "../../core/setup";
-import { MoveTree, emptyTree, formatTree, hasComments, hasVariations, parseTree, pruneIllegal, recordToTree, selectedLine, treeToRecord } from "../../core/movetree";
+import { MoveTree, addComments, emptyTree, formatTree, hasComments, hasVariations, parseTree, pruneIllegal, recordToTree, selectedLine, treeToRecord } from "../../core/movetree";
+import { findJoseki, josekiNotes, josekiTree } from "../../core/joseki/index";
+import { htmlLang, nth, t } from "../lang";
+import Icon from "../components/Icon.vue";
 
 type Alt = { index: number; text: string };
 type Step = { sfen: string; usi: string; text: string; ply: number; prevSfen: string; node: MoveTree; index: number; alts: Alt[] };
@@ -249,6 +251,8 @@ const cursor = ref(0);
 const flip = ref(route.query.get("flip") === "1");
 const backHref = route.query.get("back") ? "#/" + route.query.get("back") : "";
 // The game this board was opened from, which its variations can be saved into.
+/** The opening line shown, and which of its later positions: "yagura-kani.0". */
+const opening = route.query.get("joseki") ?? "";
 const gameId = ref(Number(route.query.get("game")) || 0);
 // A saved study (#/board/<id>) saves itself as it changes; other boards live in the URL only.
 const studyId = ref(Number(route.params[0]) || 0);
@@ -339,15 +343,15 @@ function reset() {
 
 // ---- editing a position by hand
 const TEMPLATES = [
-  { label: "平手 Even", sfen: STANDARD },
-  { label: "詰将棋 Tsume (one king)", sfen: InitialPositionSFEN.TSUME_SHOGI },
-  { label: "詰将棋 Tsume (both kings)", sfen: InitialPositionSFEN.TSUME_SHOGI_2KINGS },
-  { label: "香落ち Lance handicap", sfen: InitialPositionSFEN.HANDICAP_LANCE },
-  { label: "角落ち Bishop handicap", sfen: InitialPositionSFEN.HANDICAP_BISHOP },
-  { label: "飛車落ち Rook handicap", sfen: InitialPositionSFEN.HANDICAP_ROOK },
-  { label: "二枚落ち Two pieces", sfen: InitialPositionSFEN.HANDICAP_2PIECES },
-  { label: "四枚落ち Four pieces", sfen: InitialPositionSFEN.HANDICAP_4PIECES },
-  { label: "六枚落ち Six pieces", sfen: InitialPositionSFEN.HANDICAP_6PIECES },
+  { label: t("board.even"), sfen: STANDARD },
+  { label: t("board.tsumeOneKing"), sfen: InitialPositionSFEN.TSUME_SHOGI },
+  { label: t("board.tsumeBothKings"), sfen: InitialPositionSFEN.TSUME_SHOGI_2KINGS },
+  { label: t("board.lanceHandicap"), sfen: InitialPositionSFEN.HANDICAP_LANCE },
+  { label: t("board.bishopHandicap"), sfen: InitialPositionSFEN.HANDICAP_BISHOP },
+  { label: t("board.rookHandicap"), sfen: InitialPositionSFEN.HANDICAP_ROOK },
+  { label: t("board.twoPieces"), sfen: InitialPositionSFEN.HANDICAP_2PIECES },
+  { label: t("board.fourPieces"), sfen: InitialPositionSFEN.HANDICAP_4PIECES },
+  { label: t("board.sixPieces"), sfen: InitialPositionSFEN.HANDICAP_6PIECES },
 ];
 const editing = ref(false);
 const editSfen = ref("");
@@ -392,25 +396,25 @@ function finishEdit() {
 const input = ref("");
 const inputError = ref("");
 function parseInput(text: string): KRecord | Error {
-  let t = text.replace(/^﻿/, "").trim();
-  if (/^[1-9lnsgkrbpLNSGKRBP+/]+\s+[bw]\s/.test(t)) t = "sfen " + t;
-  if (/^(sfen|startpos)\b/.test(t)) t = "position " + t;
-  switch (detectRecordFormat(t)) {
+  let src = text.replace(/^﻿/, "").trim();
+  if (/^[1-9lnsgkrbpLNSGKRBP+/]+\s+[bw]\s/.test(src)) src = "sfen " + src;
+  if (/^(sfen|startpos)\b/.test(src)) src = "position " + src;
+  switch (detectRecordFormat(src)) {
     case RecordFormatType.KIF:
-      return importKIF(t);
+      return importKIF(src);
     case RecordFormatType.KI2:
-      return importKI2(t);
+      return importKI2(src);
     case RecordFormatType.CSA:
-      return importCSA(t);
+      return importCSA(src);
     case RecordFormatType.JKF:
-      return importJKFString(t);
+      return importJKFString(src);
     case RecordFormatType.USEN:
-      return KRecord.newByUSEN(t);
+      return KRecord.newByUSEN(src);
     case RecordFormatType.USI:
     case RecordFormatType.SFEN:
-      return KRecord.newByUSI(t);
+      return KRecord.newByUSI(src);
   }
-  return new Error("Not a position or kifu this board understands.");
+  return new Error(t("board.notAPositionOrKifu"));
 }
 function loadInput() {
   const rec = parseInput(input.value);
@@ -441,6 +445,7 @@ watch([start, tree, path, cursor, flip, gameId, studyId], () => {
     if (start.value !== STANDARD) q.set("sfen", start.value);
     if (tree.value.children.length) q.set("moves", formatTree(tree.value));
     if (gameId.value) q.set("game", String(gameId.value));
+    if (opening) q.set("joseki", opening);
   }
   if (path.value.some((i) => i)) q.set("path", path.value.join("."));
   if (cursor.value !== moves.value.length) q.set("ply", String(cursor.value));
@@ -483,7 +488,7 @@ async function createStudy() {
     newTitle.value = "";
     saveState.value = "saved";
     loadingStudy = false;
-    toast(`Saved the study ${st.title}. Changes now save as you go.`);
+    toast(t("board.savedTheStudyChangesNow", { title: st.title }));
     void loadStudies();
   } catch (e) {
     toast(String(e instanceof Error ? e.message : e));
@@ -500,7 +505,7 @@ async function loadStudy(id: number) {
     const ply = route.query.get("ply");
     cursor.value = Math.min(ply !== null ? Number(ply) || 0 : Infinity, line.value.length - 1);
   } catch {
-    toast("That study isn't there any more.");
+    toast(t("board.thatStudyIsntThereAny"));
     studyId.value = 0;
   } finally {
     await nextTick();
@@ -513,10 +518,16 @@ async function loadStudies() {
   studies.value = await api.get<StudySummary[]>("/api/studies").catch(() => []);
 }
 async function deleteStudy(st: StudySummary) {
-  if (!confirm(`Delete the study ${st.title}?`)) return;
+  if (!confirm(t("board.deleteTheStudy2", { title: st.title }))) return;
   await api.del(`/api/studies/${st.id}`);
   if (st.id === studyId.value) detach();
   await loadStudies();
+}
+// An opening line brings the reasons for its moves.
+async function bringOpeningNotes() {
+  const [id, at] = opening.split(".");
+  const j = findJoseki(id);
+  if (j) addComments(tree.value, josekiTree(j, await josekiNotes(id), at ? Number(at) : undefined));
 }
 // A board opened from a game brings the game's comments onto its main line.
 async function bringGameComments() {
@@ -641,9 +652,9 @@ async function saveAsGame() {
     const text = exportKIF(treeToRecord(start.value, tree.value));
     const r = await api.post<{ results: { status: string; id: number; error?: string }[] }>("/api/import", { text });
     const first = r.results[0];
-    if (!first || first.status === "error") throw new Error(first?.error ?? "import failed");
+    if (!first || first.status === "error") throw new Error(first?.error ?? t("board.importFailed"));
     live.libraryVersion++;
-    toast(first.status === "added" ? "Saved to the library." : "This line is already in the library; opening it.");
+    toast(first.status === "added" ? t("board.savedToTheLibrary") : t("board.thisLineIsAlreadyIn"));
     location.hash = `#/game/${first.id}`;
   } catch (e) {
     toast(String(e instanceof Error ? e.message : e));
@@ -655,7 +666,7 @@ async function saveIntoGame() {
   saving.value = true;
   try {
     const r = await api.post<{ branches: number }>(`/api/games/${gameId.value}/variations`, { tree: tree.value });
-    toast(`Saved. The game now has ${r.branches} variation${r.branches === 1 ? "" : "s"}.`);
+    toast(t("board.savedTheGameNowHas", { branches: r.branches }, r.branches));
   } catch (e) {
     toast(String(e instanceof Error ? e.message : e));
   } finally {
@@ -665,9 +676,9 @@ async function saveIntoGame() {
 async function copyPosition() {
   try {
     await navigator.clipboard.writeText(usiString.value);
-    toast("Copied the position.");
+    toast(t("board.copiedThePosition"));
   } catch {
-    toast("Couldn't reach the clipboard; select the text below instead.");
+    toast(t("board.couldntReachTheClipboardSelect"));
   }
 }
 
@@ -693,6 +704,7 @@ onMounted(async () => {
   }
   if (studyId.value) await loadStudy(studyId.value);
   else if (gameId.value) await bringGameComments();
+  else if (opening) await bringOpeningNotes();
   void loadStudies();
   analyse();
 });
@@ -710,13 +722,6 @@ watch(cursor, (i) => {
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
 .setup {
   display: flex;
   gap: 8px;
@@ -727,16 +732,16 @@ watch(cursor, (i) => {
   min-width: 0;
 }
 .error {
-  color: var(--loss);
+  color: var(--bad);
   font-size: 13px;
   margin-bottom: 8px;
 }
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(200px, 0.6fr) minmax(240px, 0.8fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 236px 280px;
+  gap: 22px;
   align-items: start;
-  margin-top: 12px;
+  margin-top: 16px;
 }
 @media (max-width: 1100px) {
   .layout {
@@ -754,26 +759,6 @@ watch(cursor, (i) => {
     flex-wrap: wrap;
   }
 }
-.board-wrap {
-  display: flex;
-  gap: 8px;
-}
-.evalbar {
-  width: 14px;
-  border: 1px solid var(--line-2);
-  border-radius: 4px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.evalbar .w {
-  background: var(--gold-bg);
-  transition: flex 0.3s;
-}
-.evalbar .b {
-  background: var(--win);
-  transition: flex 0.3s;
-}
 .nav {
   display: flex;
   gap: 6px;
@@ -789,57 +774,11 @@ watch(cursor, (i) => {
   display: flex;
   flex-direction: column;
 }
-.moves {
-  list-style: none;
-  margin: 0;
-  padding: 4px 6px;
-  max-height: 460px;
-  overflow-y: auto;
-}
-.moves li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 4px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.moves li.on {
-  background: var(--gold-bg);
-}
-.moves li.side .m {
-  color: var(--gold-soft);
-}
-.alt-mark {
-  font: inherit;
-  font-size: 11px;
-  color: var(--muted);
-  background: var(--panel-2);
-  border: 1px solid var(--line-2);
-  border-radius: 4px;
-  padding: 0 5px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.alt-mark:hover {
-  border-color: var(--gold);
-  color: var(--text);
-}
-.moves .n {
-  width: 2em;
-  text-align: right;
-  color: var(--muted);
-  font-size: 12px;
-}
-.moves .m {
-  flex: 1;
-}
-.moves .ev {
-  color: var(--muted);
-  font-size: 12px;
+.moves li.side:not(.on) .m {
+  color: var(--info-text);
 }
 .pad {
-  padding: 8px 12px 12px;
+  padding: 8px 0 12px;
 }
 .side-col {
   display: flex;
@@ -847,7 +786,7 @@ watch(cursor, (i) => {
   gap: 16px;
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -867,23 +806,23 @@ watch(cursor, (i) => {
 .problems {
   margin: 0;
   padding-left: 1.2em;
-  color: var(--loss);
+  color: var(--bad);
   font-size: 13px;
 }
-.small {
-  font-size: 12px;
-}
 .study-title {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: baseline;
   gap: 8px;
 }
 .study-title input {
   font-size: 18px;
-  min-width: 14em;
+  width: 14em;
+  max-width: 100%;
 }
 .comment {
-  padding: 0 12px 12px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -892,13 +831,9 @@ watch(cursor, (i) => {
   width: 100%;
   resize: vertical;
 }
-.moves .cm {
-  color: var(--muted);
-  font-size: 12px;
-}
 .studies {
-  margin-top: 18px;
-  padding: 12px 16px;
+  margin-top: 32px;
+  padding-top: 12px;
 }
 .studies ul {
   list-style: none;
@@ -915,10 +850,7 @@ watch(cursor, (i) => {
   padding: 4px 6px;
   border-radius: 6px;
 }
-.studies li.on {
-  background: var(--gold-bg);
-}
-.studies li a {
+.studies li a.serif {
   flex: 1;
   min-width: 0;
 }
@@ -933,7 +865,7 @@ watch(cursor, (i) => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--gold);
+  background: var(--accent);
   animation: pulse 1s ease-in-out infinite;
 }
 @keyframes pulse {
@@ -967,7 +899,7 @@ watch(cursor, (i) => {
   text-overflow: ellipsis;
 }
 .lrow:hover {
-  border-color: var(--gold);
+  border-color: var(--accent);
 }
 .lev {
   min-width: 4.5em;
@@ -984,5 +916,12 @@ watch(cursor, (i) => {
   word-break: break-all;
   color: var(--muted);
   user-select: all;
+}
+.studies li.on {
+  background: var(--panel-2);
+  font-weight: 700;
+}
+ol.moves {
+  max-height: 440px;
 }
 </style>

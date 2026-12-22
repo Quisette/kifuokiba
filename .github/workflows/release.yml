@@ -1,5 +1,5 @@
 name: Installers
-# Builds unsigned installers for macOS, Windows and Linux. Every run keeps them
+# Builds installers for macOS, Windows and Linux, without a developer certificate. Every run keeps them
 # as run artifacts. A push to main also refreshes the "nightly" pre-release, and
 # a tag like v0.1.0 publishes a release, so there is always a plain download link.
 on:
@@ -29,6 +29,18 @@ jobs:
       - run: npx electron-builder --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # Pull requests skip signing by default, to protect a certificate. There is none here.
+          CSC_FOR_PULL_REQUEST: "true"
+      # An app whose signature doesn't hold is "damaged" to macOS, with no way to open it.
+      - name: The app in the dmg has a valid signature and starts
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach release/*.dmg -mountpoint /tmp/dmg -nobrowse
+          codesign --verify --deep --strict --verbose=2 "/tmp/dmg/Kifu Study.app"
+          "/tmp/dmg/Kifu Study.app/Contents/MacOS/Kifu Study" & pid=$!
+          sleep 15
+          kill $pid # fails if it is no longer running
+          hdiutil detach /tmp/dmg -force
       - uses: actions/upload-artifact@v4
         with:
           name: kifu-study-${{ matrix.os }}
@@ -60,4 +72,4 @@ jobs:
         run: |
           gh release delete nightly --cleanup-tag --yes || true
           gh release create nightly dist/* --prerelease --target "$GITHUB_SHA" --title "Nightly build" \
-            --notes "Unsigned installers built from main at $GITHUB_SHA. On macOS right-click the app and choose Open the first time; on Windows choose More info, then Run anyway."
+            --notes "Installers built from main at $GITHUB_SHA, without a developer certificate. On macOS try to open the app once, then press Open Anyway in System Settings, Privacy & Security; on Windows choose More info, then Run anyway."

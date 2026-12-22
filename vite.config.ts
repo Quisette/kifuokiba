@@ -2,11 +2,20 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import path from "node:path";
 
+/** @fontsource lists every font twice, woff2 and woff. Every browser that runs this app reads woff2. */
+const woff2Only = {
+  name: "woff2-only",
+  enforce: "pre" as const,
+  transform(code: string, id: string) {
+    if (id.includes("@fontsource") && id.includes(".css")) return code.replace(/, url\([^)]*\.woff\) format\('woff'\)/g, "");
+  },
+};
+
 export default defineConfig({
   root: "src/renderer",
   base: "./",
   publicDir: path.resolve(import.meta.dirname, "public"),
-  plugins: [vue()],
+  plugins: [woff2Only, vue()],
   resolve: {
     alias: {
       // Vendored ShogiHome files keep their original "@/..." imports.

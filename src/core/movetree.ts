@@ -89,6 +89,36 @@ export function formatTree(root: MoveTree): string {
   return out.join(" ");
 }
 
+/** Every move of the tree in the order of its text form. */
+export function movesInOrder(root: MoveTree): MoveTree[] {
+  const out: MoveTree[] = [];
+  const seq = (n: MoveTree) => {
+    for (let cur = n; cur.children.length; cur = cur.children[0]) {
+      out.push(cur.children[0]);
+      for (const a of cur.children.slice(1)) {
+        out.push(a);
+        seq(a);
+      }
+    }
+  };
+  seq(root);
+  return out;
+}
+
+/** Copies comments onto the same moves of another tree, where those have none. Says if any were. */
+export function addComments(to: MoveTree, from: MoveTree): boolean {
+  let added = false;
+  if (from.comment && !to.comment?.trim()) {
+    to.comment = from.comment;
+    added = true;
+  }
+  for (const c of from.children) {
+    const same = to.children.find((x) => x.usi === c.usi);
+    if (same && addComments(same, c)) added = true;
+  }
+  return added;
+}
+
 export const hasVariations = (n: MoveTree): boolean => n.children.length > 1 || n.children.some(hasVariations);
 
 /**

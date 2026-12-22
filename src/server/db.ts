@@ -137,6 +137,35 @@ CREATE TABLE IF NOT EXISTS tsume (
   created_at INTEGER NOT NULL,
   UNIQUE (collection, sfen)
 );
+CREATE TABLE IF NOT EXISTS auto_tags (
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  side TEXT NOT NULL,
+  ply INTEGER,
+  times INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (game_id, name, side)
+);
+CREATE INDEX IF NOT EXISTS auto_tags_name ON auto_tags(name);
+-- 形勢判断 practice: bands 0 (clearly worse) to 4 (clearly better), see judge.ts.
+CREATE TABLE IF NOT EXISTS judgements (
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  ply INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  guess INTEGER NOT NULL,
+  actual INTEGER NOT NULL,
+  PRIMARY KEY (game_id, ply)
+);
+-- Games replayed from memory; missed is a comma-separated list of plies.
+CREATE TABLE IF NOT EXISTS recalls (
+  id INTEGER PRIMARY KEY,
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL,
+  side TEXT NOT NULL,
+  asked INTEGER NOT NULL,
+  missed TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS recalls_game ON recalls(game_id);
 CREATE TABLE IF NOT EXISTS studies (
   id INTEGER PRIMARY KEY,
   title TEXT NOT NULL,
@@ -157,6 +186,12 @@ CREATE TABLE IF NOT EXISTS study_drill (
   lapses INTEGER NOT NULL DEFAULT 0,
   last_review_at INTEGER,
   PRIMARY KEY (study_id, side, sfen_key)
+);
+CREATE TABLE IF NOT EXISTS lesson_progress (
+  lesson TEXT PRIMARY KEY,
+  step INTEGER NOT NULL DEFAULT 0,
+  done_at INTEGER,
+  updated_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
@@ -186,8 +221,18 @@ export class Db {
     this.ensureColumn("games", "clear_white_ply", "INTEGER");
     // Comma-separated kinds of the move (see core/movekind.ts); NULL until worked out.
     this.ensureColumn("plies", "move_kind", "TEXT");
+    // Where a downloaded problem came from ("owner/repo:path"), so it is fetched only once.
+    this.ensureColumn("tsume", "source", "TEXT NOT NULL DEFAULT ''");
+    // Whether the answer holds up ('' until checked, then ok, unproved or doubt), why not, and what the file itself was unsure of.
+    this.ensureColumn("tsume", "checked", "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn("tsume", "note", "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn("tsume", "source_note", "TEXT NOT NULL DEFAULT ''");
+    // The bioshogi version that tagged the game (see tagger.ts); NULL until it has.
+    this.ensureColumn("games", "auto_tagged", "TEXT");
     // For flagged moves: the threat (null-move best reply) in the position before the move.
     this.ensureColumn("plies", "threat_usi", "TEXT NOT NULL DEFAULT ''");
+    // For a mistake that overlooked 詰めろ: the mate the opponent threatened (a USI line in the passed position).
+    this.ensureColumn("plies", "tsumero", "TEXT NOT NULL DEFAULT ''");
   }
 
   private ensureColumn(table: string, column: string, decl: string) {

@@ -2,8 +2,9 @@
 // the moves where it and the main analysis disagree are listed. The second
 // engine is its own process, so a comparison doesn't wait behind the analysis
 // queue; its evals go into the shared cache under its own name and options.
+import { t } from "./lang.js";
 import { Library } from "./library.js";
-import { UsiEngine } from "./engine/usi.js";
+import { optionsKey, UsiEngine } from "./engine/usi.js";
 import { toBlackView } from "./analysis.js";
 import { Eval, gradeMoves, mistakeLabels, winRate } from "../core/grading.js";
 import { moveText } from "../core/notation.js";
@@ -67,7 +68,7 @@ export class SecondOpinion {
 
   private async getEngine(): Promise<UsiEngine> {
     const s = this.lib.settings.engine2;
-    if (!s.path) throw new Error("No second engine set. Add one in Settings.");
+    if (!s.path) throw new Error(t("server.noSecondEngineSetAdd"));
     const key = JSON.stringify([s.path, s.options]);
     if (this.engine?.running && this.engineKey === key) return this.engine;
     await this.engine?.quit();
@@ -83,8 +84,7 @@ export class SecondOpinion {
     const engine = await this.getEngine();
     job.engine = engine.name;
     // The same binary with other options is another opinion: keep their caches apart.
-    const opts = Object.keys(s.engine2.options).sort().map((k) => `${k}=${s.engine2.options[k]}`).join(",");
-    const key = `movetime:${s.engine2.movetimeMs}` + (opts ? `|${opts}` : "");
+    const key = `movetime:${s.engine2.movetimeMs}` + optionsKey(s.engine2.options);
     const game = this.lib.db.get<{ initial_sfen: string }>("SELECT initial_sfen FROM games WHERE id = ?", job.gameId);
     if (!game) throw new Error("game not found");
     const plies = this.lib.db.all<{ ply: number; usi: string; text: string; sfen: string; score: number | null; mate: number | null; best_usi: string; level: number; loss: number | null }>(

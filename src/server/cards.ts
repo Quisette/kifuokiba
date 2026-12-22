@@ -1,5 +1,5 @@
 import { Position } from "tsshogi";
-import { Library } from "./library.js";
+import { Library, whyFacts } from "./library.js";
 import { positionSvg } from "../core/diagram.js";
 import { AnalysisQueue } from "./analysis.js";
 import { Rating, ratingFromLoss } from "../core/sm2.js";
@@ -8,6 +8,7 @@ import { winRate } from "../core/grading.js";
 import { normalizePlayerName } from "../core/summarize.js";
 import { passedPosition } from "../core/threat.js";
 import { moveText, pvText } from "../core/notation.js";
+import type { WhyFact } from "../core/why.js";
 
 export type CardRow = {
   id: number;
@@ -191,6 +192,17 @@ export class Cards {
       id,
     );
     return c ? this.present(c) : undefined;
+  }
+
+  /** Checked facts about why the game move was a mistake. */
+  why(id: number): WhyFact[] | undefined {
+    const c = this.lib.db.get<CardRow>("SELECT * FROM cards WHERE id = ?", id);
+    if (!c) return undefined;
+    const at = (ply: number) => this.lib.db.get<{ sfen: string; usi: string; pv: string; mate: number | null; tsumero: string }>("SELECT sfen, usi, pv, mate, tsumero FROM plies WHERE game_id = ? AND ply = ?", c.game_id, ply);
+    const before = at(c.ply - 1);
+    const after = at(c.ply);
+    // A card can be about another move than the game's (from Guess the move).
+    return before && after && after.usi === c.played_usi && before.sfen === c.sfen ? whyFacts(before, after) : [];
   }
 
   private present<T extends CardRow>(c: T) {

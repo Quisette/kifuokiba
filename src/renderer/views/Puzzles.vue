@@ -1,37 +1,36 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>詰将棋 Mate puzzles</h1>
-      <div class="chips" role="tablist" aria-label="Puzzle source">
-        <a class="chip" role="tab" :aria-selected="tab !== 'tsume'" :class="{ on: tab !== 'tsume' }" href="#/puzzles">From my games</a>
-        <a class="chip" role="tab" :aria-selected="tab === 'tsume'" :class="{ on: tab === 'tsume' }" href="#/puzzles?tab=tsume">Collections</a>
+    <PageHead :title="$t('common.mates')" jp="詰将棋">
+      <div class="chips" role="tablist" :aria-label="$t('puzzles.puzzleSource')">
+        <a class="chip" role="tab" :aria-selected="tab !== 'tsume'" :class="{ on: tab !== 'tsume' }" href="#/puzzles">{{ $t("puzzles.fromMyGames") }}</a>
+        <a class="chip" role="tab" :aria-selected="tab === 'tsume'" :class="{ on: tab === 'tsume' }" href="#/puzzles?tab=tsume">{{ $t("puzzles.collections") }}</a>
       </div>
-    </div>
+    </PageHead>
     <TsumeCollections v-if="tab === 'tsume'" />
     <template v-else>
     <div class="head">
-      <span class="muted">Every position in your analysed games where the side to move had a forced mate. Missed ones come first.</span>
-      <label class="muted small"><input v-model="all" type="checkbox" /> Include the opponent's mates</label>
+      <span class="muted">{{ $t("puzzles.everyPositionInYourAnalysed") }}</span>
+      <label class="muted small"><input v-model="all" type="checkbox" /> {{ $t("puzzles.includeTheOpponentsMates") }}</label>
     </div>
     <div v-if="puzzles && total > puzzles.length" class="muted small more">
-      Showing {{ puzzles.length }} of {{ total }} ({{ missed }} missed).
-      <button type="button" class="btn small" @click="limit += 60">Show more</button>
+      {{ $t("puzzles.showingOfMissed", { puzzles: puzzles.length, total, missed }) }}
+      <button type="button" class="btn small" @click="limit += 60">{{ $t("puzzles.showMore") }}</button>
     </div>
-    <div v-if="puzzles === null" class="empty">Loading…</div>
-    <div v-else-if="!puzzles.length" class="empty">No mates found yet. They show up once games are analysed and one side had a forced mate.</div>
+    <div v-if="puzzles === null" class="empty">{{ $t("common.loading") }}</div>
+    <div v-else-if="!puzzles.length" class="empty">{{ $t("puzzles.noMatesFoundYetThey") }}</div>
     <div v-else class="grid">
       <div v-for="p in puzzles" :key="`${p.gameId}-${p.ply}`" class="panel card">
         <ShogiBoard :sfen="p.sfen" compact :flip="p.side === 'white'" />
         <div class="meta">
           <span class="serif mate">{{ p.mateIn }}手詰</span>
-          <span v-if="p.missed" class="mark l3">missed in game</span>
-          <span v-else-if="p.mine" class="mark found">found</span>
+          <span v-if="p.missed" class="mark l3">{{ $t("puzzles.missedInGame") }}</span>
+          <span v-else-if="p.mine" class="mark found">{{ $t("puzzles.found") }}</span>
         </div>
-        <div class="muted small">{{ p.side === "black" ? "☗" : "☖" }} to move · {{ p.date.slice(0, 10) }} · {{ p.black }} vs {{ p.white }}</div>
+        <div class="muted small">{{ $t("puzzles.toMoveVs", { side: p.side === "black" ? "☗" : "☖", date: p.date.slice(0, 10), black: p.black, white: p.white }) }}</div>
         <div class="row">
-          <a class="btn small primary" :href="solveHref(p)">Solve</a>
-          <a class="btn small" :href="`#/game/${p.gameId}?ply=${p.ply}`">Game</a>
-          <button type="button" class="btn small" @click="reveal(p)">{{ shown.has(key(p)) ? p.bestText : "First move" }}</button>
+          <a class="btn small primary" :href="solveHref(p)">{{ $t("common.solve") }}</a>
+          <a class="btn small" :href="`#/game/${p.gameId}?ply=${p.ply}`">{{ $t("common.game") }}</a>
+          <button type="button" class="btn small" @click="reveal(p)">{{ shown.has(key(p)) ? p.bestText : $t("common.firstMove") }}</button>
         </div>
       </div>
     </div>
@@ -41,6 +40,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
+import PageHead from "../components/PageHead.vue";
 import { api } from "../api";
 import ShogiBoard from "../components/ShogiBoard.vue";
 import TsumeCollections from "../components/TsumeCollections.vue";
@@ -106,7 +106,7 @@ function reveal(p: Puzzle) {
   gap: 16px;
 }
 .card {
-  padding: 12px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -127,9 +127,6 @@ function reveal(p: Puzzle) {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-}
-.small {
-  font-size: 12px;
 }
 label.small {
   display: inline-flex;

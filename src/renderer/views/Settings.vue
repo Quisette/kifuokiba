@@ -1,237 +1,271 @@
 <template>
   <div class="page">
-    <h1 style="margin-bottom: 16px">設定 Settings</h1>
-    <div v-if="!s" class="empty">Loading…</div>
+    <PageHead :title="$t('common.settings')" jp="設定" />
+    <div v-if="!s" class="empty">{{ $t("common.loading") }}</div>
     <form v-else class="cols" @submit.prevent="save">
       <section class="panel box">
-        <h3>あなた You</h3>
+        <h3>{{ $t("common.you") }}</h3>
         <label class="field">
-          My player names (one per line; Shogi Wars, 81Dojo, Lishogi, real name…)
+          {{ $t("settings.myPlayerNamesOnePer") }}
           <textarea v-model="names" rows="4" placeholder="Q&#10;quisette"></textarea>
         </label>
-        <div class="muted small">Decides which side is you in each game: wins, stats and which mistakes become cards. Rank suffixes like “三段” are ignored.</div>
+        <div class="muted small">{{ $t("settings.decidesWhichSideIsYou") }}</div>
       </section>
 
       <section class="panel box">
-        <h3>表示 Appearance</h3>
+        <h3>{{ $t("settings.appearance") }}</h3>
         <label class="field">
-          Theme
+          {{ $t("settings.theme") }}
           <select v-model="theme">
-            <option value="system">Follow the system</option>
-            <option value="dark">漆 Dark</option>
-            <option value="light">和紙 Light</option>
+            <option value="system">{{ $t("settings.followTheSystem") }}</option>
+            <option value="dark">{{ $t("settings.dark") }}</option>
+            <option value="light">{{ $t("settings.light") }}</option>
           </select>
         </label>
-        <div class="muted small">Saved on this device only, and applied straight away.</div>
+        <div class="field">
+          {{ $t("settings.language") }}
+          <LangPicker />
+        </div>
+        <div class="muted small">{{ $t("settings.savedOnThisDeviceOnly") }}</div>
       </section>
 
       <section class="panel box">
-        <h3>対局サイト Online accounts</h3>
+        <h3>{{ $t("settings.onlineAccounts") }}</h3>
         <label class="field">
-          Lishogi username
-          <input v-model="s.accounts.lishogi" placeholder="your Lishogi name" autocomplete="off" />
+          {{ $t("settings.lishogiUsername") }}
+          <input v-model="s.accounts.lishogi" :placeholder="$t('settings.yourLishogiName')" autocomplete="off" />
         </label>
         <div class="row">
-          <button type="button" class="btn" :disabled="!s.accounts.lishogi || syncing" @click="sync">{{ syncing ? "Fetching…" : "Save and fetch new games" }}</button>
+          <button type="button" class="btn" :disabled="!s.accounts.lishogi || syncing" @click="sync">{{ syncing ? $t("settings.fetching") : $t("settings.saveAndFetchNewGames") }}</button>
           <span v-if="syncResult" class="small">{{ syncResult }}</span>
         </div>
         <div class="muted small">
-          Pulls your finished standard games from lishogi.org (variants are skipped). Later fetches only ask for games since the last one. Add the same name under
-          “My player names” so the app knows which side is you. Shogi Wars has no public API, so download its kifu and drop the files in instead.
+          {{ $t("settings.pullsYourFinishedStandardGames") }}
         </div>
       </section>
 
       <section class="panel box">
-        <h3>監視フォルダ Watched folders</h3>
+        <h3>{{ $t("settings.watchedFolders") }}</h3>
         <label class="field">
-          Import kifu saved into these folders (one full path per line; subfolders included)
+          {{ $t("settings.importKifuSavedIntoThese") }}
           <textarea v-model="folders" rows="3" placeholder="/Users/q/Documents/ShogiGUI/kifu&#10;C:\Users\q\Documents\将棋ウォーズ"></textarea>
         </label>
         <div class="row">
-          <button type="button" class="btn" :disabled="!folders.trim() || scanning" @click="scan">{{ scanning ? "Scanning…" : "Save and scan now" }}</button>
+          <button v-if="canPick" type="button" class="btn" @click="addFolders"><Icon name="folder_open" />{{ $t("settings.addFolders") }}</button>
+          <button type="button" class="btn" :disabled="!folders.trim() || scanning" @click="scan">{{ scanning ? $t("settings.scanning") : $t("settings.saveAndScanNow") }}</button>
           <span v-if="scanResult" class="small">{{ scanResult }}</span>
         </div>
-        <div class="muted small">New and changed .kif, .kifu, .ki2, .csa and .jkf files are picked up while the app is open.</div>
+        <div class="muted small">{{ $t("settings.newAndChangedKifKifu") }}</div>
       </section>
 
       <section class="panel box">
-        <h3>エンジン Engine</h3>
-        <label class="field">
-          USI engine executable (full path)
-          <input v-model="s.engine.path" placeholder="/Applications/YaneuraOu/YaneuraOu_NNUE-normal-clang++-apple-m1" />
-        </label>
+        <h3>{{ $t("common.engine") }}</h3>
+        <PathField v-model="s.engine.path" :label="$t('settings.usiEngineExecutableFullPath')" kind="engine" placeholder="/Applications/YaneuraOu/YaneuraOu_NNUE-normal-clang++-apple-m1" />
         <div class="row">
-          <button type="button" class="btn" :disabled="!s.engine.path || testing" @click="test">{{ testing ? "Testing…" : "Test engine" }}</button>
-          <span v-if="testResult" :style="{ color: testResult.ok ? 'var(--good)' : 'var(--loss)' }">
-            {{ testResult.ok ? `OK: ${testResult.name} (best ${testResult.bestmove})` : testResult.error }}
+          <button type="button" class="btn" :disabled="!s.engine.path || testing" @click="test">{{ testing ? $t("settings.testing") : $t("settings.testEngine") }}</button>
+          <span v-if="testResult" :style="{ color: testResult.ok ? 'var(--good)' : 'var(--bad)' }">
+            {{ testResult.ok ? $t("settings.okBest", { testResult: testResult.name, bestmove: testResult.bestmove }) : testResult.error }}
           </span>
         </div>
         <div class="row">
           <label class="field">
-            Time per move (ms)
+            {{ $t("settings.timePerMoveMs") }}
             <input v-model.number="s.engine.movetimeMs" type="number" min="50" step="50" />
           </label>
           <label class="field">
-            or nodes per move (0 = use time)
+            {{ $t("settings.orNodesPerMove0") }}
             <input v-model.number="s.engine.nodes" type="number" min="0" step="100000" />
           </label>
         </div>
         <label class="field">
-          Double-check mistakes with a longer search (× time; 1 = off)
+          {{ $t("settings.doubleCheckMistakesWithA") }}
           <input v-model.number="s.engine.verifyFactor" type="number" min="1" max="20" step="1" style="width: 90px" />
         </label>
         <label class="field">
-          Engine options (one per line, Name=Value)
+          {{ $t("settings.engineOptionsOnePerLine") }}
           <textarea v-model="options" rows="4" placeholder="USI_Hash=1024&#10;Threads=4&#10;EvalDir=eval"></textarea>
         </label>
         <details v-if="testResult?.ok && engineOptions.length" class="opts">
-          <summary class="muted small">This engine's {{ engineOptions.length }} options (click one to add it)</summary>
+          <summary class="muted small">{{ $t("settings.thisEnginesOptionsClickOne", { engineOptions: engineOptions.length }) }}</summary>
           <button v-for="o in engineOptions" :key="o.name" type="button" class="opt" :disabled="hasOption(o.name)" @click="addOption(o)">
             <code>{{ o.name }}</code>
             <span class="muted small">
-              {{ o.type }}<template v-if="o.default !== undefined"> · default {{ o.default === "" ? "(empty)" : o.default }}</template><template v-if="o.min !== undefined"> · {{ o.min }}–{{ o.max }}</template><template v-if="o.vars"> · {{ o.vars.join(" / ") }}</template>
+              {{ o.type }}<template v-if="o.default !== undefined"> {{ $t("settings.default", { default: o.default === "" ? "(empty)" : o.default }) }}</template><template v-if="o.min !== undefined"> · {{ o.min }}–{{ o.max }}</template><template v-if="o.vars"> · {{ o.vars.join(" / ") }}</template>
             </span>
           </button>
         </details>
-        <label class="field">
-          Opening book (YaneuraOu .db, optional)
-          <input v-model="s.bookPath" placeholder="/path/to/standard_book.db" />
-        </label>
-        <label class="check"><input v-model="s.autoAnalyze" type="checkbox" /> Analyse new imports automatically</label>
+        <PathField v-model="s.bookPath" :label="$t('settings.openingBookYaneuraouDbOptional')" kind="book" placeholder="/path/to/user_book1.db" />
+        <div class="row">
+          <button type="button" class="btn" :disabled="!s.bookPath || testingBook" @click="testBook">{{ testingBook ? $t("settings.reading") : $t("settings.testBook") }}</button>
+          <span v-if="bookTest" role="status" :style="{ color: bookTest.ok ? 'var(--good)' : 'var(--bad)' }">
+            <template v-if="bookTest.ok">{{ $t("settings.okPositions", { exact: bookTest.exact ? "" : "about ", positions: bookTest.positions?.toLocaleString(htmlLang) }) }}<template v-if="bookTest.first?.length">{{ $t("settings.startingWith", { first: bookTest.first.join("、") }) }}</template></template>
+            <template v-else>{{ bookTest.error }}</template>
+          </span>
+        </div>
         <div class="muted small">
-          A real engine is needed for meaningful analysis, for example YaneuraOu with a 水匠 NNUE eval. For testing, the bundled
-          <code>tools/mock-usi-engine.mjs</code> speaks USI but only counts material.
+          {{ $t("settings.aLargeFreeOneIs") }}
+          <a href="https://github.com/yaneurao/YaneuraOu/releases/tag/new_petabook233" target="_blank" rel="noreferrer">新ペタショック定跡</a>
+          {{ $t("settings.mit73MbToDownload") }}
+        </div>
+        <label class="check"><input v-model="s.autoAnalyze" type="checkbox" /> {{ $t("settings.analyseNewImportsAutomatically") }}</label>
+        <div class="muted small">
+          {{ $t("settings.aRealEngineIsNeeded") }}
+          <code>tools/mock-usi-engine.mjs</code> {{ $t("settings.speaksUsiButOnlyCounts") }}
         </div>
       </section>
 
       <section class="panel box">
-        <h3>セカンドオピニオン Second engine</h3>
-        <div class="muted small">Optional. A second USI engine (or the same one with other options) to compare a game's analysis with, from the game view.</div>
-        <label class="field">
-          USI engine executable (full path)
-          <input v-model="s.engine2.path" placeholder="/path/to/another/engine" />
-        </label>
+        <h3>{{ $t("settings.secondEngine") }}</h3>
+        <div class="muted small">{{ $t("settings.optionalASecondUsiEngine") }}</div>
+        <PathField v-model="s.engine2.path" :label="$t('settings.usiEngineExecutableFullPath')" kind="engine" placeholder="/path/to/another/engine" />
         <div class="row">
-          <button type="button" class="btn" :disabled="!s.engine2.path || testing2" @click="test2">{{ testing2 ? "Testing…" : "Test engine" }}</button>
-          <span v-if="testResult2" :style="{ color: testResult2.ok ? 'var(--good)' : 'var(--loss)' }">
-            {{ testResult2.ok ? `OK: ${testResult2.name} (best ${testResult2.bestmove})` : testResult2.error }}
+          <button type="button" class="btn" :disabled="!s.engine2.path || testing2" @click="test2">{{ testing2 ? $t("settings.testing") : $t("settings.testEngine") }}</button>
+          <span v-if="testResult2" :style="{ color: testResult2.ok ? 'var(--good)' : 'var(--bad)' }">
+            {{ testResult2.ok ? $t("settings.okBest2", { testResult2: testResult2.name, bestmove: testResult2.bestmove }) : testResult2.error }}
           </span>
         </div>
         <label class="field">
-          Time per move (ms)
+          {{ $t("settings.timePerMoveMs") }}
           <input v-model.number="s.engine2.movetimeMs" type="number" min="50" step="50" />
         </label>
         <label class="field">
-          Engine options (one per line, Name=Value)
+          {{ $t("settings.engineOptionsOnePerLine") }}
           <textarea v-model="options2" rows="3" placeholder="Threads=2&#10;EvalDir=eval2"></textarea>
         </label>
       </section>
 
       <section class="panel box">
-        <h3>判定 Mistake grading</h3>
-        <div class="muted small">Win-rate loss thresholds in percentage points, the same defaults as ShogiHome (sigmoid 600).</div>
+        <h3>{{ $t("settings.strategyTags") }}</h3>
+        <div class="muted small">
+          {{ $t("settings.optional") }} <a href="https://github.com/akicho8/bioshogi" target="_blank" rel="noreferrer">bioshogi</a> {{ $t("settings.recognisesOver500AndAnd") }}
+        </div>
+        <label class="check"><input v-model="s.bioshogi.enabled" type="checkbox" /> {{ $t("settings.tagMyGamesWithBioshogi") }}</label>
+        <PathField v-model="s.bioshogi.path" :label="$t('settings.bioshogiFolderEmptyIfInstalled')" kind="bioshogi" placeholder="/path/to/bioshogi" />
+        <PathField v-model="s.bioshogi.ruby" label="Ruby" kind="ruby" placeholder="ruby" />
+        <div class="row">
+          <button type="button" class="btn" :disabled="testingTags" @click="testTags">{{ testingTags ? $t("settings.testing") : $t("settings.testBioshogi") }}</button>
+          <button v-if="tagger?.enabled" type="button" class="btn" :disabled="tagger.running" @click="retag">{{ $t("settings.tagEveryGameAgain") }}</button>
+          <span v-if="tagTest" :style="{ color: tagTest.ok ? 'var(--good)' : 'var(--bad)' }">
+            {{ tagTest.ok ? $t("settings.okVersionFound", { version: tagTest.version, example: tagTest.example?.join("、") }) : tagTest.error }}
+          </span>
+        </div>
+        <div v-if="tagger?.enabled" class="muted small" role="status">
+          <template v-if="tagger.running">{{ $t("settings.taggingOf", { done: tagger.done, total: tagger.total }) }}</template>
+          <template v-else>{{ $t("settings.gamesTagged", { tagged: tagger.tagged }) }}<template v-if="tagger.untagged">{{ $t("settings.toGo", { untagged: tagger.untagged }) }}</template>.</template>
+          <span v-if="tagger.error" class="warn"> {{ tagger.error }}</span>
+        </div>
+      </section>
+
+      <section class="panel box">
+        <h3>{{ $t("settings.mistakeGrading") }}</h3>
+        <div class="muted small">{{ $t("settings.winRateLossThresholdsIn") }}</div>
         <div class="row">
           <label class="field" v-for="(l, i) in ['緩手', '疑問手', '悪手', '大悪手']" :key="l">
-            {{ l }} ≥
+            {{ term(l) }} ≥
             <input v-model.number="s.grading.thresholds[i]" type="number" min="0" max="100" step="1" style="width: 80px" />
           </label>
         </div>
         <label class="field">
-          Sigmoid coefficient
+          {{ $t("settings.sigmoidCoefficient") }}
           <input v-model.number="s.grading.coefficientInSigmoid" type="number" min="100" step="50" style="width: 120px" />
         </label>
       </section>
 
       <section class="panel box">
-        <h3>カード Cards</h3>
+        <h3>{{ $t("settings.cards") }}</h3>
         <label class="field">
-          Make cards from my
+          {{ $t("settings.makeCardsFromMy") }}
           <select v-model.number="s.cardMinLevel">
-            <option :value="2">疑問手 and worse</option>
-            <option :value="3">悪手 and worse</option>
-            <option :value="4">大悪手 only</option>
+            <option :value="2">{{ $t("settings.andWorse") }}</option>
+            <option :value="3">{{ $t("settings.andWorse2") }}</option>
+            <option :value="4">{{ $t("settings.only") }}</option>
           </select>
         </label>
         <label class="field">
-          A different move counts as correct within (win-rate points of the best)
+          {{ $t("settings.aDifferentMoveCountsAs") }}
           <input v-model.number="s.cardOkLoss" type="number" min="0" max="30" step="0.5" style="width: 100px" />
         </label>
         <label class="field">
-          Scheduler
+          {{ $t("settings.scheduler") }}
           <select v-model="s.scheduler">
-            <option value="sm2">SM-2 (classic Anki)</option>
-            <option value="fsrs">FSRS v4.5 (fewer reviews for the same recall)</option>
+            <option value="sm2">{{ $t("settings.sm2ClassicAnki") }}</option>
+            <option value="fsrs">{{ $t("settings.fsrsV45FewerReviews") }}</option>
           </select>
         </label>
         <label v-if="s.scheduler === 'fsrs'" class="field">
-          Target recall ({{ Math.round(s.desiredRetention * 100) }}%)
+          {{ $t("settings.targetRecall", { n: Math.round(s.desiredRetention * 100) }) }}
           <input v-model.number="s.desiredRetention" type="range" min="0.75" max="0.97" step="0.01" />
         </label>
       </section>
 
       <section class="panel box">
-        <h3>保存 Backup</h3>
-        <div class="muted small">Everything (games, analysis, cards, notes, settings) lives in one SQLite file. Download a copy now and then.</div>
+        <h3>{{ $t("settings.backup") }}</h3>
+        <div class="muted small">{{ $t("settings.everythingGamesAnalysisCardsNotes") }}</div>
         <div class="row">
-          <a class="btn" href="/api/backup" download>Download library backup</a>
+          <a class="btn" href="/api/backup" download>{{ $t("settings.downloadLibraryBackup") }}</a>
           <label class="btn" :class="{ disabled: restoring }">
-            {{ restoring ? "Restoring…" : "Restore from a backup…" }}
+            {{ restoring ? $t("settings.restoring") : $t("settings.restoreFromABackup") }}
             <input type="file" accept=".db,application/vnd.sqlite3" hidden :disabled="restoring" @change="restore" />
           </label>
         </div>
-        <div class="muted small">Restoring merges the backup into this library: its games, analysis, cards with their history and notes are added; nothing here is deleted.</div>
+        <div class="muted small">{{ $t("settings.restoringMergesTheBackupInto") }}</div>
         <label class="field">
-          Daily backups to keep (0 = off)
+          {{ $t("settings.dailyBackupsToKeep0") }}
           <input v-model.number="s.autoBackupKeep" type="number" min="0" max="365" style="width: 90px" />
         </label>
         <div v-if="backups?.dir" class="muted small">
-          Saved in <code>{{ backups.dir }}</code>.
-          <template v-if="backups.files.length"> Latest: {{ backups.files[0].date }} ({{ (backups.files[0].size / 1048576).toFixed(1) }} MB), {{ backups.files.length }} kept.</template>
-          <template v-else> None yet.</template>
+          {{ $t("settings.savedIn") }} <code>{{ backups.dir }}</code>
+          <template v-if="backups.files.length"> {{ $t("settings.latestMbKept", { date: backups.files[0].date, n: (backups.files[0].size / 1048576).toFixed(1), files: backups.files.length }) }}</template>
+          <template v-else> {{ $t("settings.noneYet") }}</template>
         </div>
       </section>
 
       <section v-if="lan && !remote" class="panel box">
-        <h3>携帯 Phone access</h3>
+        <h3>{{ $t("settings.phoneAccess") }}</h3>
         <div class="muted small">
-          Review cards, solve puzzles and guess moves from a phone on the same Wi-Fi. The phone needs the link below once; it can't change settings, import or
-          delete anything.
+          {{ $t("settings.reviewCardsSolvePuzzlesAnd") }}
         </div>
         <label class="check">
           <input type="checkbox" :checked="lan.enabled" @change="setLan({ enabled: ($event.target as HTMLInputElement).checked })" />
-          Allow phones on this network
+          {{ $t("settings.allowPhonesOnThisNetwork") }}
         </label>
         <div v-if="lan.error" class="warn">{{ lan.error }}</div>
         <div v-if="lan.running" class="lan">
           <!-- Server-made SVG from the qrcode package. -->
-          <div v-if="lan.qrSvg" class="qr" role="img" aria-label="QR code for the phone link" v-html="lan.qrSvg"></div>
+          <div v-if="lan.qrSvg" class="qr" role="img" :aria-label="$t('settings.qrCodeForThePhone')" v-html="lan.qrSvg"></div>
           <div>
             <div v-for="u in lan.urls" :key="u" class="small"><code>{{ u }}</code></div>
-            <div v-if="!lan.urls.length" class="muted small">This computer isn't on a network right now.</div>
+            <div v-if="!lan.urls.length" class="muted small">{{ $t("settings.thisComputerIsntOnA") }}</div>
             <div class="row" style="margin-top: 8px">
-              <button type="button" class="btn small" @click="rotateLan">New link</button>
-              <span class="muted small">Makes the old link and phones that used it stop working.</span>
+              <button type="button" class="btn small" @click="rotateLan">{{ $t("settings.newLink") }}</button>
+              <span class="muted small">{{ $t("settings.makesTheOldLinkAnd") }}</span>
             </div>
           </div>
         </div>
         <label class="field">
-          Port
+          {{ $t("settings.port") }}
           <input :value="lan.port" type="number" min="1024" max="65535" style="width: 8em" @change="setLan({ port: Number(($event.target as HTMLInputElement).value) })" />
         </label>
       </section>
 
       <div class="save-row">
-        <button type="submit" class="btn primary">Save settings</button>
-        <span class="muted small">Saving re-grades analysed games, so labels and cards follow the new settings.</span>
+        <button type="submit" class="btn primary">{{ $t("settings.saveSettings") }}</button>
+        <span class="muted small">{{ $t("settings.savingReGradesAnalysedGames") }}</span>
       </div>
     </form>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api, live, Settings, toast } from "../api";
+import Icon from "../components/Icon.vue";
+import LangPicker from "../components/LangPicker.vue";
+import PageHead from "../components/PageHead.vue";
+import PathField from "../components/PathField.vue";
+import { askCanPick, canPick, pick } from "../pick";
 import { theme } from "../theme";
+import { htmlLang, t, term } from "../lang";
 
 const s = ref<Settings | null>(null);
 const names = ref("");
@@ -293,9 +327,15 @@ async function save() {
   s.value.engine2.options = parseOptions(options2.value);
   s.value.watchFolders = folders.value.split("\n").map((x) => x.trim()).filter(Boolean);
   s.value = await api.put<Settings>("/api/settings", s.value);
-  toast("Settings saved");
+  toast(t("settings.settingsSaved"));
+  void loadTagger();
 }
 const folders = ref("");
+async function addFolders() {
+  const lines = folders.value.split("\n").map((x) => x.trim()).filter(Boolean);
+  const chosen = await pick("watch", lines.at(-1));
+  if (chosen.length) folders.value = [...new Set([...lines, ...chosen])].join("\n");
+}
 const scanning = ref(false);
 const scanResult = ref("");
 async function scan() {
@@ -305,9 +345,9 @@ async function scan() {
     await save();
     const r = await api.post<{ scanned: number; added: number[]; duplicates: number; errors: unknown[]; missing: string[] }>("/api/watch/scan", {});
     scanResult.value =
-      `${r.added.length} new, ${r.duplicates} already here` +
-      (r.errors.length ? `, ${r.errors.length} unreadable` : "") +
-      (r.missing.length ? `. Not found: ${r.missing.join(", ")}` : "");
+      t("settings.newAlreadyHere", { added: r.added.length, duplicates: r.duplicates }) +
+      (r.errors.length ? t("settings.unreadable", { errors: r.errors.length }) : "") +
+      (r.missing.length ? t("settings.notFound", { missing: r.missing.join(", ") }) : "");
   } catch (e) {
     scanResult.value = String(e);
   } finally {
@@ -323,7 +363,7 @@ async function sync() {
   try {
     await save();
     const r = await api.post<{ fetched: number; added: number[]; duplicates: number; skipped: number; errors: string[] }>("/api/sync/lishogi", {});
-    syncResult.value = `${r.added.length} new, ${r.duplicates} already here` + (r.errors.length ? `, ${r.errors.length} failed` : "");
+    syncResult.value = t("settings.newAlreadyHere", { added: r.added.length, duplicates: r.duplicates }) + (r.errors.length ? t("settings.failed", { errors: r.errors.length }) : "");
   } catch (e) {
     syncResult.value = String(e);
   } finally {
@@ -340,11 +380,51 @@ async function restore(e: Event) {
   try {
     const r = await fetch("/api/restore", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: await file.arrayBuffer() });
     const j = await r.json();
-    if (!r.ok) return toast(j.error ?? "Could not restore that file", 6000);
-    toast(`Restored ${j.games} games (${j.added} new), ${j.cards} cards with ${j.reviews} reviews, ${j.pages} pages`, 6000);
+    if (!r.ok) return toast(j.error ?? t("settings.couldNotRestoreThatFile"), 6000);
+    toast(t("settings.restoredGamesNewCardsWith", { games: j.games, added: j.added, cards: j.cards, reviews: j.reviews, pages: j.pages }), 6000);
     live.libraryVersion++;
   } finally {
     restoring.value = false;
+  }
+}
+type TaggerStatus = { enabled: boolean; running: boolean; done: number; total: number; tagged: number; untagged: number; error: string };
+const tagger = ref<TaggerStatus | null>(null);
+const testingTags = ref(false);
+const tagTest = ref<{ ok: boolean; version?: string; example?: string[]; error?: string } | null>(null);
+let taggerTimer: ReturnType<typeof setTimeout> | undefined;
+async function loadTagger() {
+  clearTimeout(taggerTimer);
+  if (remote) return;
+  tagger.value = await api.get<TaggerStatus>("/api/tagger").catch(() => null);
+  if (tagger.value?.running) taggerTimer = setTimeout(loadTagger, 700);
+}
+onMounted(loadTagger);
+if (!remote) void askCanPick();
+onUnmounted(() => clearTimeout(taggerTimer));
+async function testTags() {
+  testingTags.value = true;
+  tagTest.value = null;
+  try {
+    tagTest.value = await api.post("/api/tagger/test", s.value!.bioshogi);
+  } finally {
+    testingTags.value = false;
+  }
+}
+async function retag() {
+  await api.post("/api/tagger/run", { redo: true });
+  await loadTagger();
+}
+const testingBook = ref(false);
+const bookTest = ref<{ ok: boolean; positions?: number; exact?: boolean; first?: string[]; error?: string } | null>(null);
+async function testBook() {
+  testingBook.value = true;
+  bookTest.value = null;
+  try {
+    bookTest.value = await api.post("/api/book/test", { path: s.value!.bookPath });
+  } catch (e) {
+    bookTest.value = { ok: false, error: String(e) };
+  } finally {
+    testingBook.value = false;
   }
 }
 const options2 = ref("");
@@ -398,17 +478,13 @@ async function test() {
   cursor: default;
 }
 .opt:hover:not(:disabled) code {
-  color: var(--gold);
+  color: var(--accent);
 }
 .cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-  gap: 16px;
-}
-@media (max-width: 500px) {
-  .cols {
-    grid-template-columns: 1fr;
-  }
+  max-width: 940px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
 }
 .lan {
   display: flex;
@@ -428,11 +504,24 @@ async function test() {
   height: 100%;
 }
 .warn {
-  color: var(--loss);
+  color: var(--bad);
   font-size: 13px;
 }
+/* Each section's name sits in a column of its own, like the labels on a form. */
+@media (min-width: 900px) {
+  .box {
+    position: relative;
+    padding-left: 240px !important;
+  }
+  .box h3 {
+    position: absolute;
+    left: 0;
+    top: 14px;
+    width: 210px;
+  }
+}
 .box {
-  padding: 16px;
+  padding: 14px 0 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -443,16 +532,18 @@ async function test() {
   align-items: flex-end;
   flex-wrap: wrap;
 }
-.small {
-  font-size: 12px;
-}
 .check {
   display: flex;
   gap: 8px;
   align-items: center;
 }
 .save-row {
-  grid-column: 1 / -1;
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 14px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
   display: flex;
   gap: 12px;
   align-items: center;

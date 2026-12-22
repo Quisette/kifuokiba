@@ -1,8 +1,11 @@
 // Electron shell: start the local server in the main process and show it in a window.
 import { app, BrowserWindow, Notification, shell, dialog } from "electron";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../server/app.js";
+import { t } from "../server/lang.js";
+import { PICKS, type PickKind } from "../core/pick.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 let server: ReturnType<typeof createApp> | null = null;
@@ -37,10 +40,31 @@ app.on("open-file", (e, file) => {
 });
 pending.push(...kifuArgs(process.argv));
 
+/** The system's file dialog for a path in Settings, opened where the current one is. */
+async function pickPaths(kind: PickKind, current: string): Promise<string[]> {
+  if (!win) return [];
+  const type = PICKS[kind];
+  const title = { engine: () => t("pick.engine"), book: () => t("pick.book"), ruby: () => t("pick.ruby"), bioshogi: () => t("pick.bioshogi"), watch: () => t("pick.watch") }[kind]();
+  const all = { name: t("pick.allFiles"), extensions: ["*"] };
+  const filters =
+    kind === "book" ? [{ name: t("pick.bookFiles"), extensions: ["db"] }, all]
+    : type === "file" && process.platform === "win32" ? [{ name: t("pick.programs"), extensions: ["exe", "bat", "cmd"] }, all]
+    : [];
+  const r = await dialog.showOpenDialog(win, {
+    title,
+    message: title, // macOS shows this instead of the title
+    ...(path.isAbsolute(current) && existsSync(current) ? { defaultPath: current } : {}),
+    filters,
+    properties: type === "file" ? ["openFile", "treatPackageAsDirectory"] : type === "folders" ? ["openDirectory", "multiSelections"] : ["openDirectory"],
+  });
+  return r.canceled ? [] : r.filePaths;
+}
+
 async function start() {
   server = createApp({
     dbPath: path.join(app.getPath("userData"), "library.db"),
     staticDir: path.join(here, "../renderer"),
+    pickPaths,
   });
   port = await server.listen();
   win = new BrowserWindow({

@@ -1,47 +1,49 @@
 <template>
   <section
-    class="import panel"
+    class="import"
     :class="{ 'drop-active': dragging }"
     @dragover.prevent="dragging = true"
     @dragleave.prevent="dragging = false"
     @drop.prevent="onDrop"
   >
     <div class="drop">
-      <div class="serif" style="font-size: 18px">棋譜を取り込む · Drop kifu files here</div>
-      <div class="muted" style="font-size: 13px">.kif · .kifu · .ki2 · .csa · .jkf · USI/SFEN — Shift_JIS or UTF-8, detected automatically</div>
+      <div class="words">
+        <h2>{{ $t("common.addGames") }}</h2>
+        <div class="muted">{{ $t("importPanel.dropKifuFilesHereOr") }}</div>
+      </div>
       <div class="row">
         <label class="btn primary">
-          Choose files
+          {{ $t("importPanel.chooseFiles") }}
           <input type="file" multiple accept=".kif,.kifu,.ki2,.ki2u,.csa,.jkf,.sfen,.txt" class="sr-only" @change="onPick" />
         </label>
-        <button type="button" class="btn" @click="showPaste = !showPaste">Paste text</button>
-        <button v-if="lishogiUser" type="button" class="btn" :disabled="busy" @click="syncLishogi" :title="`Fetch new games for ${lishogiUser}`">
-          Fetch from Lishogi
+        <button type="button" class="btn" @click="showPaste = !showPaste">{{ $t("importPanel.pasteText") }}</button>
+        <button v-if="lishogiUser" type="button" class="btn" :disabled="busy" @click="syncLishogi" :title="$t('importPanel.fetchNewGamesFor', { lishogiUser })">
+          {{ $t("importPanel.fetchFromLishogi") }}
         </button>
       </div>
     </div>
     <div v-if="showPaste" class="paste">
-      <label for="paste-box" class="cap">Paste kifu (KIF, KI2, CSA, USI…), one game or several</label>
+      <label for="paste-box" class="cap">{{ $t("importPanel.pasteKifuKifKi2Csa") }}</label>
       <textarea id="paste-box" v-model="pasteText" rows="6" placeholder="手合割：平手&#10;１ ７六歩(77)&#10;…"></textarea>
       <div class="row">
-        <button type="button" class="btn primary" :disabled="!pasteText.trim() || busy" @click="importPaste">Import pasted text</button>
-        <button type="button" class="btn" @click="readClipboard">From clipboard</button>
+        <button type="button" class="btn primary" :disabled="!pasteText.trim() || busy" @click="importPaste">{{ $t("importPanel.importPastedText") }}</button>
+        <button type="button" class="btn" @click="readClipboard">{{ $t("importPanel.fromClipboard") }}</button>
       </div>
     </div>
-    <div v-if="busy" class="muted">Importing…</div>
+    <div v-if="busy" class="muted">{{ $t("common.importing") }}</div>
     <div v-if="results.length" class="results">
-      <div class="cap">This import · {{ added }} new · {{ dups }} duplicate · {{ errors }} error</div>
+      <div class="cap">{{ $t("importPanel.thisImportNewDuplicateError", { added, dups, errors }) }}</div>
       <table class="grid">
         <tbody>
           <tr v-for="(r, i) in results" :key="i">
             <td>{{ r.name }}</td>
             <td>
-              <span v-if="r.status === 'added'" class="tag" style="border-color: var(--win); color: var(--win)">New</span>
-              <span v-else-if="r.status === 'duplicate'" class="tag">Duplicate (merged)</span>
-              <span v-else class="tag" style="border-color: var(--loss); color: var(--loss)">{{ r.error }}</span>
+              <span v-if="r.status === 'added'" class="tag" style="border-color: var(--good); color: var(--good)">{{ $t("importPanel.new") }}</span>
+              <span v-else-if="r.status === 'duplicate'" class="tag">{{ $t("importPanel.duplicateMerged") }}</span>
+              <span v-else class="tag" style="border-color: var(--bad); color: var(--bad)">{{ r.error }}</span>
             </td>
             <td>
-              <a v-if="r.id" :href="`#/game/${r.id}`">Open</a>
+              <a v-if="r.id" :href="`#/game/${r.id}`">{{ $t("importPanel.open") }}</a>
             </td>
           </tr>
         </tbody>
@@ -53,6 +55,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { api, fileToBase64, live, Settings, toast } from "../api";
+import { t } from "../lang";
 
 type Result = { status: "added" | "duplicate" | "error"; name: string; id?: number; error?: string };
 const emit = defineEmits<{ imported: [results: Result[]] }>();
@@ -75,7 +78,7 @@ async function syncLishogi() {
   try {
     const r = await api.post<{ fetched: number; added: number[]; duplicates: number; skipped: number; errors: string[] }>("/api/sync/lishogi", {});
     live.libraryVersion++;
-    toast(`Lishogi: ${r.added.length} new, ${r.duplicates} already in the library${r.skipped ? `, ${r.skipped} skipped (variants or aborted)` : ""}`);
+    toast(t("importPanel.lishogiNewAlreadyInThe", { added: r.added.length, duplicates: r.duplicates, skipped: r.skipped ? t("importPanel.skippedVariantsOrAborted", { skipped: r.skipped }) : "" }));
   } catch (e) {
     toast(String(e));
   } finally {
@@ -91,7 +94,7 @@ async function send(body: unknown) {
     live.libraryVersion++;
     emit("imported", r.results);
     const n = r.results.filter((x) => x.status === "added").length;
-    toast(`${n} game${n === 1 ? "" : "s"} imported`);
+    toast(t("importPanel.gameImported", { n }, n));
   } catch (e) {
     toast(String(e));
   } finally {
@@ -129,38 +132,38 @@ async function readClipboard() {
   try {
     pasteText.value = await navigator.clipboard.readText();
   } catch {
-    toast("Clipboard is not readable here; paste with Ctrl/⌘+V instead");
+    toast(t("importPanel.clipboardIsNotReadableHere"));
   }
 }
 </script>
 
 <style scoped>
 .import {
-  padding: 18px;
+  padding: 18px 20px;
+  background: var(--panel-2);
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 .drop {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 22px;
-  border: 1px dashed var(--line-2);
-  border-radius: 8px;
-  text-align: center;
+  gap: 12px 24px;
+}
+.words {
+  flex: 1 1 320px;
 }
 .row {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 6px;
 }
 .paste {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .results {
   max-height: 260px;

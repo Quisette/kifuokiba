@@ -1,10 +1,11 @@
 <template>
-  <div ref="host" class="shogi-board" role="group" :aria-label="label">
+  <div ref="host" class="shogi-board" :class="{ threat: arrowSfen }" role="group" :aria-label="label">
     <BoardView
       v-if="position && width > 0"
       :layout-type="layout"
       :board-image-type="BoardImageType.LIGHT"
-      :piece-stand-image-type="PieceStandImageType.DARK_WOOD"
+      :piece-stand-image-type="PieceStandImageType.CUSTOM_COLOR"
+      custom-piece-stand-color="var(--stand)"
       :piece-image-url-template="'./piece/hitomoji_wood/${piece}.png'"
       :king-piece-type="KingPieceType.GYOKU_AND_OSHO"
       :board-label-type="BoardLabelType.STANDARD"
@@ -12,6 +13,7 @@
       :position="position"
       :last-move="lastMoveObj"
       :candidates="candidateMoves"
+      :best-label="$t('common.bestArrow')"
       :flip="flip"
       :allow-move="allowMove"
       :allow-edit="allowEdit"
@@ -37,6 +39,7 @@ import BoardView from "@/renderer/view/primitive/BoardView.vue";
 import { RectSize } from "@/common/assets/geometry";
 import { BoardImageType, BoardLabelType, KingPieceType, PieceStandImageType } from "@/common/settings/app";
 import { BoardLayoutType } from "@/common/settings/layout";
+import { t } from "../lang";
 
 const props = withDefaults(
   defineProps<{
@@ -81,8 +84,8 @@ const position = computed(() => Position.newBySFEN(props.sfen));
 // The board is drawn with images; screen readers get the position as SFEN.
 const label = computed(() => {
   const p = position.value;
-  if (!p) return "将棋盤 Shogi board";
-  return `将棋盤 Shogi board, ${p.color === "black" ? "☗ sente" : "☖ gote"} to move. SFEN ${p.sfen}`;
+  if (!p) return t("shogiBoard.shogiBoard");
+  return t("shogiBoard.shogiBoardToMoveSfen", { color: p.color === "black" ? t("shogiBoard.sente") : t("shogiBoard.gote"), sfen: p.sfen });
 });
 const lastMoveObj = computed(() => {
   if (!props.lastMove?.usi) return null;
@@ -104,8 +107,13 @@ function onMove(move: Move) {
 
 <style scoped>
 .shogi-board {
+  /* The engine's moves in indigo; a threat against you in red. */
+  --arrow: var(--arrow-best);
   width: 100%;
   display: flex;
   justify-content: center;
+}
+.shogi-board.threat {
+  --arrow: var(--arrow-threat);
 }
 </style>

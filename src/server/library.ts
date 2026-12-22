@@ -1,3 +1,4 @@
+import { t } from "./lang.js";
 import { createHash } from "node:crypto";
 import { Move, Position, Record, formatPV } from "tsshogi";
 import { Db, sfenKey } from "./db.js";
@@ -11,6 +12,7 @@ import { getSituationText } from "../core/score.js";
 import { moveKinds } from "../core/movekind.js";
 import { moveText } from "../core/notation.js";
 import { passedPosition } from "../core/threat.js";
+import { WhyFact, explainMistake } from "../core/why.js";
 
 export type ImportResult =
   | { status: "added"; id: number; name: string }
@@ -81,6 +83,26 @@ const LIST_COLUMNS = `id, black, white, date, event, time_control, source, resul
   strategy, opening, black_opening, white_opening, black_style, white_style, black_castle, white_castle,
   matchup, analysis_status, accuracy_black, accuracy_white, turning_ply, imported_at, file_name`;
 
+/** Moves from 疑問手 up get an explanation. */
+const WHY_LEVEL = 2;
+
+type EvaluatedPly = { sfen: string; usi: string; pv: string; mate: number | null; tsumero: string };
+/** Why the move between two evaluated positions was a mistake, from the engine lines stored with them. */
+export function whyFacts(before: EvaluatedPly, after: EvaluatedPly): WhyFact[] {
+  const sign = before.sfen.split(" ")[1] === "b" ? 1 : -1;
+  // A mate for the side `s` (1 = the mover); huge values stand for "resigned", not a count.
+  const mateFor = (p: EvaluatedPly, s: number) => (p.mate && p.mate * sign * s > 0 && Math.abs(p.mate) < 1000 ? Math.abs(p.mate) : null);
+  return explainMistake({
+    sfen: before.sfen,
+    played: after.usi,
+    bestPv: before.pv,
+    replyPv: after.pv,
+    mateMissed: mateFor(after, 1) ? null : mateFor(before, 1),
+    mateAllowed: mateFor(before, -1) ? null : mateFor(after, -1),
+    tsumero: after.tsumero,
+  }, t);
+}
+
 /** Games shorter than this are deduplicated by players and date as well as moves. */
 const SHORT_GAME = 30;
 
@@ -136,7 +158,7 @@ export class Library {
   private importRecord(record: Record, fileName: string, rawText: string): ImportResult {
     const summary = summarizeRecord(record, rawText);
     if (summary.moveCount === 0) {
-      return { status: "error", name: fileName, error: "no moves in record" };
+      return { status: "error", name: fileName, error: t("server.noMovesInRecord") };
     }
     // Moves alone identify a real game across sources, but short games (early
     // resignations, disconnects) collide; tell those apart by players and day.
@@ -316,7 +338,12 @@ export class Library {
             .map((r) => r.id),
         )
       : undefined;
-    items = items.filter((g) => matchesFilter(g, filter, textHits));
+    if (filter.q && textHits) {
+      for (const r of this.db.all<{ id: number }>("SELECT DISTINCT game_id id FROM auto_tags WHERE instr(name, ?) > 0", filter.q)) textHits.add(r.id);
+    }
+    // One tag filter for both kinds: my own tags and bioshogi's.
+    const tagHits = filter.tag ? new Set(this.db.all<{ id: number }>("SELECT game_id id FROM auto_tags WHERE name = ?", filter.tag).map((r) => r.id)) : undefined;
+    items = items.filter((g) => matchesFilter(g, filter, textHits, tagHits));
     const key = (filter.sort ?? "date") as keyof GameListItem;
     const dir = filter.desc === false ? 1 : -1;
     items.sort((a, b) => {
@@ -342,6 +369,7 @@ export class Library {
       opponents: count(games.map((g) => g.opponent)),
       players: count(games.flatMap((g) => [normalizePlayerName(g.black), normalizePlayerName(g.white)])),
       tags: count(games.flatMap((g) => g.tags)),
+      autoTags: this.db.all<{ value: string; kind: string; n: number }>("SELECT name value, kind, COUNT(DISTINCT game_id) n FROM auto_tags GROUP BY name, kind ORDER BY n DESC, name"),
       sources: count(games.map((g) => g.source)),
       matchups: count(games.map((g) => g.matchup)),
     };
@@ -358,7 +386,7 @@ export class Library {
     const plies = this.db.all<{
       ply: number; usi: string; text: string; sfen: string; comment: string; elapsed_ms: number;
       score: number | null; mate: number | null; best_usi: string; pv: string; eval_source: string;
-      loss: number | null; level: number; missed: "" | "mate" | "win"; user_mark: string; threat_usi: string;
+      loss: number | null; level: number; missed: "" | "mate" | "win"; user_mark: string; threat_usi: string; tsumero: string;
     }>("SELECT * FROM plies WHERE game_id = ? ORDER BY ply", id);
     // The threat is a move in the position before this ply's move, with the mover passing.
     const threatText = (ply: number, usi: string) => {
@@ -385,6 +413,10 @@ export class Library {
       ...row,
       original_text: undefined,
       classification: JSON.parse(row.classification) as Classification,
+      autoTags: this.db.all<{ name: string; kind: string; side: "black" | "white"; ply: number | null; times: number }>(
+        "SELECT name, kind, side, ply, times FROM auto_tags WHERE game_id = ? ORDER BY ply IS NULL, ply, name",
+        id,
+      ),
       tags,
       mySide,
       plies: plies.map((p) => ({
@@ -395,6 +427,8 @@ export class Library {
         side: p.ply === 0 ? "" : sideOfMove(row.initial_sfen, p.ply),
         cardId: cards.find((c) => c.ply === p.ply)?.id ?? null,
         threatText: threatText(p.ply, p.threat_usi),
+        why: p.level >= WHY_LEVEL && p.ply > 0 ? whyFacts(plies[p.ply - 1], p) : [],
+        tsumeroText: threatText(p.ply, p.level >= WHY_LEVEL ? p.tsumero.split(" ")[0] : ""),
         // The move ignored the threat: the opponent's best reply is exactly it.
         missedThreat: !!p.threat_usi && p.threat_usi === p.best_usi,
       })),
@@ -571,13 +605,13 @@ export class Library {
   }
 }
 
-function matchesFilter(g: GameListItem, f: GameFilter, textHits?: Set<number>): boolean {
+function matchesFilter(g: GameListItem, f: GameFilter, textHits?: Set<number>, tagHits?: Set<number>): boolean {
   if (f.side && g.mySide !== f.side) return false;
   if (f.result && g.myResult !== f.result) return false;
   if (f.opening && ![g.opening, g.black_opening, g.white_opening, g.myOpening, g.strategy].includes(f.opening)) return false;
   if (f.castle && ![g.black_castle, g.white_castle].includes(f.castle)) return false;
   if (f.opponent && g.opponent !== f.opponent && !normalizePlayerName(g.black).includes(f.opponent) && !normalizePlayerName(g.white).includes(f.opponent)) return false;
-  if (f.tag && !g.tags.includes(f.tag)) return false;
+  if (f.tag && !g.tags.includes(f.tag) && !tagHits?.has(g.id)) return false;
   if (f.source && g.source !== f.source) return false;
   if (f.matchup && g.matchup !== f.matchup) return false;
   if (f.dateFrom && g.date && g.date < f.dateFrom) return false;

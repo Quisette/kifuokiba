@@ -13,9 +13,12 @@ import { computeStats, playerProfile, similarGames } from "./stats.js";
 import { Pages } from "./pages.js";
 import { Studies, StudyInput } from "./studies.js";
 import { Drill, DrillSide } from "./drill.js";
+import { Lessons } from "./lessons.js";
 import { reviewNote } from "./review-note.js";
 import { weeklyNote } from "./weekly.js";
+import { langOf, t, withLang } from "./lang.js";
 import { prepNote } from "./prep.js";
+import { Tagger, TaggerSettings } from "./tagger.js";
 import { SecondOpinion } from "./compare.js";
 import { findPuzzles } from "./puzzles.js";
 import { repertoire } from "./repertoire.js";
@@ -31,14 +34,18 @@ import { InitialPositionSFEN, Position } from "tsshogi";
 import { explore } from "./explorer.js";
 import { syncLishogi } from "./fetchers/sync.js";
 import { FolderWatcher } from "./watch.js";
-import { BookCache } from "./book.js";
+import { BookCache, OpeningBook } from "./book.js";
 import { insightsFromStats } from "./insights.js";
 import { checkGuess, GuessError } from "./guess.js";
+import { judge, JudgeError, judgeStats, nextPosition, PHASES } from "./judge.js";
+import { recallGames, recalls, RecallError, saveRecall } from "./recall.js";
 import { LanServer } from "./lan.js";
 import { Tsume } from "./tsume.js";
+import { FetchBytes, GithubTsume, parseRepo } from "./fetchers/github-tsume.js";
 import { decodeText } from "../core/encode.js";
 import { parseTree, treeFromJson } from "../core/movetree.js";
 import { splitRecords } from "../core/split.js";
+import { isPick, type PickKind } from "../core/pick.js";
 import { passedPosition } from "../core/threat.js";
 import type { FetchLike } from "./fetchers/lishogi.js";
 import { moveText, pvText } from "../core/notation.js";
@@ -51,11 +58,14 @@ export type AppOptions = {
   host?: string;
   /** Network access for account sync; tests pass a stub. */
   fetchImpl?: FetchLike;
+  fetchBytes?: FetchBytes;
   lishogiBase?: string;
   /** Daily backups next to the database (default on). */
   autoBackup?: boolean;
   /** Interface for phone access (default all, 0.0.0.0); tests use 127.0.0.1. */
   lanHost?: string;
+  /** Opens the system's file dialog; only the desktop app has one. */
+  pickPaths?: (kind: PickKind, current: string) => Promise<string[]>;
 };
 
 type Handler = (req: http.IncomingMessage, url: URL, params: string[], body: unknown) => Promise<unknown> | unknown;
@@ -63,6 +73,7 @@ type Handler = (req: http.IncomingMessage, url: URL, params: string[], body: unk
 /** Annotation symbols a move can carry ("" clears it). */
 export const MOVE_MARKS = ["", "!!", "!", "!?", "?!", "?", "??"];
 
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 class HttpError extends Error {
   constructor(
     readonly status: number,
@@ -109,10 +120,13 @@ export function createApp(opts: AppOptions) {
   const analysis = new AnalysisQueue(lib);
   const cards = new Cards(lib, analysis);
   const tsume = new Tsume(lib);
+  const githubTsume = new GithubTsume(tsume, opts.fetchBytes);
   const secondOpinion = new SecondOpinion(lib);
+  const tagger = new Tagger(lib);
   const pages = new Pages(db);
   const studies = new Studies(db);
   const drill = new Drill(db, studies);
+  const lessons = new Lessons(db);
   const backups = new AutoBackup(db, opts.dbPath, () => lib.settings.autoBackupKeep);
   if (opts.autoBackup !== false) backups.start();
   const sseClients = new Set<http.ServerResponse>();
@@ -126,15 +140,19 @@ export function createApp(opts: AppOptions) {
 
   const afterImport = (added: number[]) => {
     if (added.length && lib.settings.autoAnalyze && lib.settings.engine.path) analysis.enqueue(added);
+    if (added.length) tagger.run();
     broadcast("library", { added: added.length });
   };
+  tagger.on("status", () => broadcast("tagger", tagger.status()));
+  tagger.on("done", () => broadcast("library", { added: 0 }));
+  tagger.run();
   const watcher = new FolderWatcher(lib, (r) => afterImport(r.added));
   const books = new BookCache();
   const loadBook = async () => {
     try {
       return await books.get(lib.settings.bookPath);
     } catch (e) {
-      throw new HttpError(400, `Could not read the opening book: ${e instanceof Error ? e.message : String(e)}`);
+      throw new HttpError(400, t("server.couldNotReadTheOpening", { errorText: errorText(e) }));
     }
   };
   watcher.configure(lib.settings.watchFolders);
@@ -167,8 +185,7 @@ export function createApp(opts: AppOptions) {
       else results.push(lib.importText(b.text));
     }
     const added = results.filter((r) => r.status === "added").map((r) => (r as { id: number }).id);
-    if (added.length && lib.settings.autoAnalyze && lib.settings.engine.path) analysis.enqueue(added);
-    broadcast("library", { added: added.length });
+    afterImport(added);
     return { results };
   });
 
@@ -176,7 +193,7 @@ export function createApp(opts: AppOptions) {
   route("POST", "/api/sync/lishogi", async (_r, _u, _p, body) => {
     const b = (body ?? {}) as { username?: string; full?: boolean };
     const username = (b.username ?? lib.settings.accounts.lishogi).trim();
-    if (!username) throw new HttpError(400, "Set your Lishogi username in Settings first");
+    if (!username) throw new HttpError(400, t("server.setYourLishogiUsernameIn"));
     let r;
     try {
       r = await syncLishogi(lib, username, { fetchImpl: opts.fetchImpl, base: opts.lishogiBase, full: b.full });
@@ -192,12 +209,21 @@ export function createApp(opts: AppOptions) {
     return r;
   });
 
+  // ---- bioshogi tags
+  route("GET", "/api/tagger", () => tagger.status());
+  route("POST", "/api/tagger/run", (_r, _u, _p, body) => {
+    if (!lib.settings.bioshogi.enabled) throw new HttpError(400, t("server.bioshogiTagsAreOffTurn"));
+    tagger.run({ redo: !!(body as { redo?: boolean } | undefined)?.redo });
+    return tagger.status();
+  });
+  route("POST", "/api/tagger/test", (_r, _u, _p, body) => Tagger.test({ ...lib.settings.bioshogi, ...(body as Partial<TaggerSettings>) }));
+
   // ---- games
   route("GET", "/api/games", (_req, url) => lib.listGames(filterFromQuery(url)));
   route("GET", "/api/facets", () => lib.facets());
   route("GET", "/api/games/:id", (_r, _u, p) => {
     const g = lib.getGame(id(p));
-    if (!g) throw new HttpError(404, "game not found");
+    if (!g) throw new HttpError(404, t("server.gameNotFound"));
     return g;
   });
   route("PATCH", "/api/games/:id", (_r, _u, p, body) => {
@@ -325,7 +351,17 @@ export function createApp(opts: AppOptions) {
     const book = await loadBook();
     if (!book) return { configured: false, moves: [] };
     const sfen = url.searchParams.get("sfen") || InitialPositionSFEN.STANDARD;
-    return { configured: true, moves: book.moves(sfen).map((m) => ({ ...m, text: moveText(sfen, m.usi) })) };
+    const choices = new Set(book.choices(sfen).map((m) => m.usi));
+    return { configured: true, moves: book.moves(sfen).map((m) => ({ ...m, text: moveText(sfen, m.usi), choice: choices.has(m.usi) })) };
+  });
+  route("POST", "/api/book/test", async (_r, _u, _p, body) => {
+    try {
+      const book = await OpeningBook.load(String((body as { path?: string }).path ?? ""));
+      if (!book.size) return { ok: false, error: t("server.noBookPositionsInThis") };
+      return { ok: true, positions: book.size, exact: book.exactSize, onDisk: book.onDisk, first: book.choices(InitialPositionSFEN.STANDARD).slice(0, 3).map((m) => moveText(InitialPositionSFEN.STANDARD, m.usi)) };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
   });
   route("POST", "/api/games/:id/guess", async (_r, _u, p, body) => {
     const b = body as { ply: number; usi: string };
@@ -336,9 +372,32 @@ export function createApp(opts: AppOptions) {
       throw e;
     }
   });
+  route("GET", "/api/judge", (_r, url) => ({
+    position: nextPosition(lib, PHASES.find((p) => p === url.searchParams.get("phase"))),
+    stats: judgeStats(lib),
+  }));
+  route("POST", "/api/judge", (_r, _u, _p, body) => {
+    const b = body as { gameId: number; ply: number; guess: number };
+    try {
+      return { ...judge(lib, Number(b.gameId), Number(b.ply), Number(b.guess ?? NaN)), stats: judgeStats(lib) };
+    } catch (e) {
+      if (e instanceof JudgeError) throw new HttpError(400, e.message);
+      throw e;
+    }
+  });
+  route("GET", "/api/recall", () => recallGames(lib));
+  route("GET", "/api/games/:id/recall", (_r, _u, p) => recalls(lib, id(p)));
+  route("POST", "/api/games/:id/recall", (_r, _u, p, body) => {
+    try {
+      return saveRecall(lib, id(p), body as object);
+    } catch (e) {
+      if (e instanceof RecallError) throw new HttpError(400, e.message);
+      throw e;
+    }
+  });
   route("POST", "/api/games/:id/compare", (_r, _u, p) => {
-    if (!secondOpinion.configured) throw new HttpError(400, "No second engine set. Add one in Settings.");
-    if (!lib.db.get("SELECT 1 FROM games WHERE id = ?", id(p))) throw new HttpError(404, "game not found");
+    if (!secondOpinion.configured) throw new HttpError(400, t("server.noSecondEngineSetAdd"));
+    if (!lib.db.get("SELECT 1 FROM games WHERE id = ?", id(p))) throw new HttpError(404, t("server.gameNotFound"));
     return secondOpinion.start(id(p));
   });
   route("GET", "/api/games/:id/compare", (_r, _u, p) => ({ ...secondOpinion.status(id(p)), configured: secondOpinion.configured }));
@@ -353,7 +412,7 @@ export function createApp(opts: AppOptions) {
       throw new HttpError(400, e instanceof Error ? e.message : String(e));
     }
     const n = mergeVariations(lib, id(p), tree);
-    if (n === null) throw new HttpError(404, "game not found");
+    if (n === null) throw new HttpError(404, t("server.gameNotFound"));
     return { branches: n };
   });
   route("GET", "/api/games/:id/similar", (_r, _u, p) => similarGames(lib, id(p)));
@@ -361,13 +420,13 @@ export function createApp(opts: AppOptions) {
     const book = await loadBook();
     if (!book) return { configured: false, inBook: [], leftBookAt: null, alternatives: [] };
     const plies = db.all<{ ply: number; usi: string; sfen: string }>("SELECT ply, usi, sfen FROM plies WHERE game_id = ? ORDER BY ply", id(p));
-    if (!plies.length) throw new HttpError(404, "game not found");
+    if (!plies.length) throw new HttpError(404, t("server.gameNotFound"));
     const inBook: number[] = [];
     let leftBookAt: number | null = null;
     let alternatives: { usi: string; text: string; count: number | null }[] = [];
     for (let k = 1; k < plies.length; k++) {
       const before = plies[k - 1].sfen;
-      const moves = book.moves(before);
+      const moves = book.choices(before);
       if (moves.some((m) => m.usi === plies[k].usi)) {
         inBook.push(k);
         continue;
@@ -420,26 +479,26 @@ export function createApp(opts: AppOptions) {
     const f = formats[fmt];
     if (!f) throw new HttpError(400, "unknown format");
     const r = exportGame(lib, id(p), f, url.searchParams.get("utf8") === "1");
-    if (!r) throw new HttpError(404, "game not found");
+    if (!r) throw new HttpError(404, t("server.gameNotFound"));
     return { __raw: r.data, type: "application/octet-stream", name: `game-${p[0]}${f}` };
   });
 
   route("GET", "/api/games/:id/note", (_r, url, p) => {
     const portable = url.searchParams.get("portable") === "1";
     const n = reviewNote(lib, id(p), { portable });
-    if (!n) throw new HttpError(404, "game not found");
+    if (!n) throw new HttpError(404, t("server.gameNotFound"));
     if (url.searchParams.get("download") === "1") return { __raw: Buffer.from(n.body, "utf8"), type: "text/markdown; charset=utf-8", name: `game-${p[0]}.mdx` };
     return n;
   });
   route("POST", "/api/games/:id/note", (_r, _u, p) => {
     const n = reviewNote(lib, id(p));
-    if (!n) throw new HttpError(404, "game not found");
+    if (!n) throw new HttpError(404, t("server.gameNotFound"));
     return pages.create({ title: n.title, notebook: "Game reviews", body: n.body });
   });
 
   route("POST", "/api/notes/prep", (_r, _u, _p, body) => {
     const n = prepNote(lib, String((body as { opponent?: string }).opponent ?? ""));
-    if (!n) throw new HttpError(404, "no games against that opponent");
+    if (!n) throw new HttpError(404, t("server.noGamesAgainstThatOpponent"));
     return pages.create({ title: n.title, notebook: "Opponents", body: n.body });
   });
   route("POST", "/api/notes/weekly", () => {
@@ -452,7 +511,7 @@ export function createApp(opts: AppOptions) {
   route("GET", "/api/insights", () => insightsFromStats(computeStats(lib), cards.counts()));
   route("GET", "/api/players/:name", (_r, _u, p) => {
     const prof = playerProfile(lib, decodeURIComponent(p[0]));
-    if (!prof.games.length) throw new HttpError(404, "no games against that player");
+    if (!prof.games.length) throw new HttpError(404, t("server.noGamesAgainstThatPlayer"));
     return prof;
   });
 
@@ -480,7 +539,7 @@ export function createApp(opts: AppOptions) {
   route("GET", "/api/decks", () => cards.decks());
   route("POST", "/api/decks", (_r, _u, _p, body) => {
     const b = body as { name?: string; filter?: CardFilter };
-    if (!b.name?.trim()) throw new HttpError(400, "a deck needs a name");
+    if (!b.name?.trim()) throw new HttpError(400, t("server.aDeckNeedsAName"));
     return cards.saveDeck(b.name, b.filter ?? {});
   });
   route("DELETE", "/api/decks/:id", (_r, _u, p) => {
@@ -512,7 +571,8 @@ export function createApp(opts: AppOptions) {
     const b = body as { gameId: number; ply: number; note?: string; guess?: { usi: string; loss: number | null; level: number; best?: string; pv?: string } };
     return cards.create(b.gameId, b.ply, b.note, b.guess);
   });
-  route("GET", "/api/cards/:id", (_r, _u, p) => cards.get(id(p)) ?? Promise.reject(new HttpError(404, "card not found")));
+  route("GET", "/api/cards/:id", (_r, _u, p) => cards.get(id(p)) ?? Promise.reject(new HttpError(404, t("server.cardNotFound"))));
+  route("GET", "/api/cards/:id/why", (_r, _u, p) => cards.why(id(p)) ?? Promise.reject(new HttpError(404, "no such card")));
   route("POST", "/api/cards/:id/answer", (_r, _u, p, body) => cards.answer(id(p), (body as { usi: string }).usi));
   route("POST", "/api/cards/:id/rate", (_r, _u, p, body) => {
     const b = body as { rating: "again" | "hard" | "good" | "easy"; usi?: string; loss?: number | null };
@@ -529,7 +589,7 @@ export function createApp(opts: AppOptions) {
 
   // ---- notebooks
   route("GET", "/api/studies", () => studies.list());
-  route("GET", "/api/studies/:id", (_r, _u, p) => studies.get(id(p)) ?? Promise.reject(new HttpError(404, "study not found")));
+  route("GET", "/api/studies/:id", (_r, _u, p) => studies.get(id(p)) ?? Promise.reject(new HttpError(404, t("server.studyNotFound"))));
   route("POST", "/api/studies", (_r, _u, _p, body) => {
     try {
       return studies.create(body as StudyInput);
@@ -544,7 +604,7 @@ export function createApp(opts: AppOptions) {
     } catch (e) {
       throw new HttpError(400, e instanceof Error ? e.message : String(e));
     }
-    return s ?? Promise.reject(new HttpError(404, "study not found"));
+    return s ?? Promise.reject(new HttpError(404, t("server.studyNotFound")));
   });
   route("DELETE", "/api/studies/:id", (_r, _u, p) => {
     studies.delete(id(p));
@@ -555,15 +615,24 @@ export function createApp(opts: AppOptions) {
     return v;
   };
   route("GET", "/api/studies/:id/drill", (_r, url, p) =>
-    drill.positions(id(p), drillSide(url.searchParams.get("side")), { all: url.searchParams.get("all") === "1" }) ?? Promise.reject(new HttpError(404, "study not found")),
+    drill.positions(id(p), drillSide(url.searchParams.get("side")), { all: url.searchParams.get("all") === "1" }) ?? Promise.reject(new HttpError(404, t("server.studyNotFound"))),
   );
   route("POST", "/api/studies/:id/drill", (_r, _u, p, body) => {
     const b = body as { side?: string; sfen?: string; usi?: string };
     return drill.answer(id(p), drillSide(b.side), String(b.sfen ?? ""), String(b.usi ?? "")) ?? Promise.reject(new HttpError(404, "no such position in this study"));
   });
   route("GET", "/api/drill/due", () => drill.due());
+  route("GET", "/api/lessons", () => lessons.list());
+  route("PUT", "/api/lessons/:id", (_r, _u, p, body) => {
+    const b = (body ?? {}) as { step?: number; done?: boolean };
+    try {
+      return lessons.reach(p[0], Number(b.step), b.done === true) ?? Promise.reject(new HttpError(404, t("server.lessonNotFound")));
+    } catch (e) {
+      throw new HttpError(400, e instanceof Error ? e.message : String(e));
+    }
+  });
   route("GET", "/api/pages", () => pages.list());
-  route("GET", "/api/pages/:id", (_r, _u, p) => pages.get(id(p)) ?? Promise.reject(new HttpError(404, "page not found")));
+  route("GET", "/api/pages/:id", (_r, _u, p) => pages.get(id(p)) ?? Promise.reject(new HttpError(404, t("server.pageNotFound"))));
   route("POST", "/api/pages", (_r, _u, _p, body) => pages.create(body as { title: string; notebook?: string; body?: string }));
   route("PUT", "/api/pages/:id", (_r, _u, p, body) => pages.update(id(p), body as { title?: string; notebook?: string; body?: string }));
   route("POST", "/api/pages/:id/append", (_r, _u, p, body) => pages.append(id(p), (body as { text: string }).text));
@@ -575,7 +644,7 @@ export function createApp(opts: AppOptions) {
   // ---- settings
   route("POST", "/api/restore", async (_r, _u, _p, body) => {
     if (!Buffer.isBuffer(body) || body.length < 100) throw new HttpError(400, "Send the backup file as application/octet-stream.");
-    if (body.subarray(0, 15).toString("latin1") !== "SQLite format 3") throw new HttpError(400, "This file is not a Kifu Study library.");
+    if (body.subarray(0, 15).toString("latin1") !== "SQLite format 3") throw new HttpError(400, t("server.thisFileIsNotA"));
     const dir = await mkdtemp(path.join(os.tmpdir(), "kifu-restore-"));
     try {
       const file = path.join(dir, "backup.db");
@@ -613,6 +682,7 @@ export function createApp(opts: AppOptions) {
     if (JSON.stringify(next.watchFolders) !== JSON.stringify(prev.watchFolders)) watcher.configure(next.watchFolders);
     // Names decide "my side"; regrade so cards follow.
     for (const g of db.all<{ id: number }>("SELECT id FROM games WHERE analysis_status IN ('done','imported')")) lib.regrade(g.id);
+    if (JSON.stringify(next.bioshogi) !== JSON.stringify(prev.bioshogi)) tagger.run();
     return next;
   });
   // ---- tsume collections
@@ -622,6 +692,12 @@ export function createApp(opts: AppOptions) {
     const b = body as { text?: string; base64?: string; collection?: string; fileName?: string };
     const text = b.base64 ? decodeText(new Uint8Array(Buffer.from(b.base64, "base64"))) : (b.text ?? "");
     return tsume.import(text, b.collection ?? "", b.fileName ?? "");
+  });
+  route("GET", "/api/tsume/github", () => githubTsume.status());
+  route("POST", "/api/tsume/github", (_r, _u, _p, body) => {
+    const repo = parseRepo((body as { repo?: string }).repo ?? "");
+    if (!repo) throw new HttpError(400, t("server.enterAGithubRepositoryAs"));
+    return githubTsume.start(repo);
   });
   route("POST", "/api/tsume/:id/result", (_r, _u, p, body) => tsume.record(id(p), !!(body as { solved: boolean }).solved) ?? Promise.reject(new HttpError(404, "no such problem")));
   route("DELETE", "/api/tsume", (_r, url) => tsume.deleteCollection(url.searchParams.get("collection") ?? ""));
@@ -634,6 +710,14 @@ export function createApp(opts: AppOptions) {
     return lan.configure({ ...(b.enabled !== undefined ? { enabled: !!b.enabled } : {}), ...(port !== undefined ? { port } : {}) });
   });
   route("POST", "/api/lan/token", () => lan.rotateToken());
+  // Not allowed from a phone (see lan.ts): the dialog opens on this computer.
+  route("GET", "/api/pick", () => ({ available: !!opts.pickPaths }));
+  route("POST", "/api/pick", async (_r, _u, _p, body) => {
+    const b = body as { kind?: unknown; current?: unknown };
+    if (!isPick(b.kind)) throw new HttpError(400, "bad kind");
+    if (!opts.pickPaths) throw new HttpError(404, "no file dialog here");
+    return { paths: await opts.pickPaths(b.kind, typeof b.current === "string" ? b.current : "") };
+  });
   route("POST", "/api/engine/test", async (_r, _u, _p, body) => {
     const b = body as { path: string };
     const e = new UsiEngine(b.path);
@@ -741,8 +825,11 @@ export function createApp(opts: AppOptions) {
     res.end(data);
   };
 
-  const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+  const handle = (req: http.IncomingMessage, res: http.ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://localhost");
+    return withLang(langOf(req, url), () => answer(req, res, url));
+  };
+  const answer = async (req: http.IncomingMessage, res: http.ServerResponse, url: URL) => {
     try {
       if (url.pathname === "/api/events") return handleEvents(req, res);
       if (url.pathname === "/api/live" && req.method === "GET") return await handleLive(res, url);
@@ -811,10 +898,13 @@ export function createApp(opts: AppOptions) {
     },
     async close() {
       watcher.close();
+      tsume.stop();
       backups.stop();
       for (const r of sseClients) r.end();
       await analysis.shutdown();
       await secondOpinion.shutdown();
+      tagger.shutdown();
+      githubTsume.stop();
       await lan.stop();
       await new Promise<void>((r) => server.close(() => r()));
       db.close();

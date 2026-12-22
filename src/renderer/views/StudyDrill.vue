@@ -1,26 +1,26 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>研究ドリル Study drill</h1>
-      <span v-if="data" class="serif title">{{ data.title }}</span>
-      <div class="seg" role="group" aria-label="Side to drill">
+    <PageHead :title="$t('studyDrill.studyDrill')" jp="研究ドリル">
+      <template #sub><template v-if="data">{{ data.title }}</template></template>
+      <div class="seg" role="group" :aria-label="$t('studyDrill.sideToDrill')">
         <button type="button" class="btn small" :class="{ on: side === 'black' }" :aria-pressed="side === 'black'" @click="setSide('black')">☗ 先手</button>
         <button type="button" class="btn small" :class="{ on: side === 'white' }" :aria-pressed="side === 'white'" @click="setSide('white')">☖ 後手</button>
       </div>
-      <label class="muted small"><input v-model="all" type="checkbox" @change="load" /> Practise all, not just due</label>
-      <a class="btn small" :href="`#/board/${id}`">← Back to the study</a>
-    </div>
+      <label class="muted small"><input v-model="all" type="checkbox" @change="load" /> {{ $t("studyDrill.practiseAllNotJustDue") }}</label>
+      <a class="btn small" :href="`#/board/${id}`">{{ $t("studyDrill.backToTheStudy") }}</a>
+    </PageHead>
 
     <div v-if="error" class="empty">{{ error }}</div>
-    <div v-else-if="!data" class="empty">Loading…</div>
+    <div v-else-if="!data" class="empty">{{ $t("common.loading") }}</div>
     <div v-else-if="!pos" class="empty">
-      <div class="serif" style="font-size: 20px; margin-bottom: 6px">{{ data.total ? "Done for now" : "Nothing to drill for this side" }}</div>
+      <div class="serif" style="font-size: 20px; margin-bottom: 6px">{{ data.total ? $t("studyDrill.doneForNow") : $t("studyDrill.nothingToDrillForThis") }}</div>
       <template v-if="data.total">
-        <div v-if="answered">This session: {{ right }} of {{ answered }} right first time.</div>
-        <div>{{ data.total }} position{{ data.total === 1 ? "" : "s" }} in this study for {{ side === "black" ? "☗" : "☖" }}; none due now.</div>
-        <button type="button" class="btn" style="margin-top: 10px" @click="practiseAll">Practise all anyway</button>
+        <div v-if="answered">{{ $t("studyDrill.thisSessionOfRightFirst", { right, answered }) }}</div>
+        <div>{{ $t("studyDrill.positionInThisStudyFor", { total: data.total, mark }, data.total) }}</div>
+        <div v-if="before" class="before"><LastNote /></div>
+        <button type="button" class="btn" style="margin-top: 10px" @click="practiseAll">{{ $t("studyDrill.practiseAllAnyway") }}</button>
       </template>
-      <div v-else>The study has no {{ side === "black" ? "☗" : "☖" }} moves to ask about. Try the other side.</div>
+      <div v-else>{{ $t("studyDrill.theStudyHasNoMoves", { mark }) }}</div>
     </div>
     <div v-else class="layout">
       <div>
@@ -39,24 +39,31 @@
         <section class="panel box">
           <div class="row spread">
             <span class="serif">{{ index + 1 }} / {{ queue.length }}</span>
-            <span class="muted small">{{ right }} right · {{ answered - right }} missed</span>
+            <span class="muted small">{{ $t("studyDrill.rightMissed", { right, right2: answered - right }) }}</span>
           </div>
-          <div class="muted small">Move {{ pos.depth + 1 }} of the study{{ pos.isNew ? " · new" : "" }}</div>
-          <div v-if="!result" class="prompt">Your move: what does the study play here?</div>
+          <div class="muted small">{{ $t("studyDrill.moveOfTheStudy", { depth: pos.depth + 1 }) }}{{ pos.isNew ? $t("studyDrill.new") : "" }}</div>
+          <template v-if="!result">
+            <p v-if="pos.lastMove && pos.lastComment" class="comment"><b lang="ja">{{ moveText(pos.lastMove.prevSfen, pos.lastMove.usi) }}</b> {{ pos.lastComment }}</p>
+            <div class="prompt">{{ $t("studyDrill.yourMoveWhatDoesThe") }}</div>
+            <div v-if="before" class="before"><LastNote /></div>
+          </template>
           <template v-else>
             <div class="verdict" :class="result.correct ? 'good' : 'bad'" role="status">
-              {{ result.correct ? (result.main ? "✓ The study's move" : "✓ In the study as a variation") : "✗ Not in the study" }}
+              <Icon :name="result.correct ? 'check' : 'close'" />{{ result.correct ? (result.main ? $t("studyDrill.theStudysMove") : $t("studyDrill.inTheStudyAsA")) : $t("studyDrill.notInTheStudy") }}
             </div>
-            <div class="cap">The study's moves</div>
-            <div v-for="a in result.accepted" :key="a.usi" class="mv">
-              <span class="serif">{{ a.main ? "★ " : "" }}{{ a.text }}</span>
-              <span v-if="a.usi === played" class="muted small">your move</span>
+            <div class="cap">{{ $t("studyDrill.theStudysMoves") }}</div>
+            <div v-for="a in result.accepted" :key="a.usi">
+              <div class="mv">
+                <span class="serif" lang="ja">{{ a.main ? "★ " : "" }}{{ a.text }}</span>
+                <span v-if="a.usi === played" class="muted small">{{ $t("studyDrill.yourMove") }}</span>
+              </div>
+              <p v-if="a.comment" class="comment">{{ a.comment }}</p>
             </div>
-            <p v-if="result.comment" class="comment">{{ result.comment }}</p>
-            <div class="muted small">{{ result.correct ? `Next time in ${dueText(result.dueAt)}.` : "It comes back before the end of this session." }}</div>
-            <div class="row">
-              <button type="button" class="btn primary" @click="next">Next →</button>
-              <a class="btn small" :href="`#/board/${id}?ply=${pos.depth}${pos.path.some((i) => i) ? '&path=' + pos.path.join('.') : ''}`">Open in the study</a>
+            <div class="muted small">{{ result.correct ? dueText(result.dueAt) : $t("studyDrill.itComesBackBeforeThe") }}</div>
+            <WaitBar :ms="wait" />
+            <div v-if="!result.correct" class="row">
+              <button type="button" class="btn primary" @click="next">{{ $t("common.next") }}<Icon name="arrow_forward" /></button>
+              <a class="btn small" :href="`#/board/${id}?ply=${pos.depth}${pos.path.some((i) => i) ? '&path=' + pos.path.join('.') : ''}`">{{ $t("studyDrill.openInTheStudy") }}</a>
             </div>
           </template>
         </section>
@@ -68,17 +75,24 @@
 <script setup lang="ts">
 // Drill a saved study: each position where the chosen side is to move, asking
 // for the study's move. Answers are scheduled on the server (SM-2); a miss is
-// asked again at the end of this session.
-import { computed, onMounted, onUnmounted, ref } from "vue";
+// asked again at the end of this session. A right answer moves on by itself, and
+// its reason stays on the page under the next question.
+import { computed, h, onMounted, onUnmounted, ref } from "vue";
 import { Position } from "tsshogi";
+import PageHead from "../components/PageHead.vue";
+import WaitBar from "../components/WaitBar.vue";
+import { useAutoNext } from "../autoNext";
+import { lang, t } from "../lang";
+import { moveText } from "../../core/notation";
 import { api, toast } from "../api";
 import { route } from "../router";
 import ShogiBoard from "../components/ShogiBoard.vue";
+import Icon from "../components/Icon.vue";
 
-type Accepted = { usi: string; text: string; main: boolean };
-type DrillPos = { sfen: string; key: string; depth: number; path: number[]; lastMove: { prevSfen: string; usi: string } | null; accepted: Accepted[]; comment: string; isNew: boolean };
+type Accepted = { usi: string; text: string; main: boolean; comment: string };
+type DrillPos = { sfen: string; key: string; depth: number; path: number[]; lastMove: { prevSfen: string; usi: string } | null; accepted: Accepted[]; lastComment: string; isNew: boolean };
 type DrillData = { title: string; total: number; due: number; positions: DrillPos[] };
-type Result = { correct: boolean; main: boolean; accepted: Accepted[]; comment: string; dueAt: number };
+type Result = { correct: boolean; main: boolean; accepted: Accepted[]; dueAt: number };
 
 const id = Number(route.params[0]) || 0;
 const side = ref<"black" | "white">(route.query.get("side") === "white" ? "white" : "black");
@@ -95,6 +109,12 @@ const answered = ref(0);
 const right = ref(0);
 const missed = new Set<string>();
 
+const { wait, start: moveOn, stop } = useAutoNext(() => next());
+/** The last right answer with its reason. */
+const before = ref<Accepted | null>(null);
+const LastNote = () => [h("div", { class: "cap" }, t("studyDrill.theMoveBefore")), h("p", { class: "comment" }, [h("b", { lang: "ja" }, before.value!.text), " " + before.value!.comment])];
+const mark = computed(() => (side.value === "black" ? "☗" : "☖"));
+
 const pos = computed(() => queue.value[index.value] ?? null);
 const shownSfen = computed(() => {
   if (!pos.value) return "";
@@ -106,6 +126,8 @@ const shownSfen = computed(() => {
 });
 
 async function load() {
+  stop();
+  before.value = null;
   error.value = "";
   try {
     data.value = await api.get<DrillData>(`/api/studies/${id}/drill?side=${side.value}${all.value ? "&all=1" : ""}`);
@@ -143,6 +165,9 @@ async function answer(usi: string) {
       missed.add(pos.value.key);
       queue.value.push(pos.value);
     }
+    const hit = result.value.accepted.find((a) => a.usi === usi);
+    before.value = hit?.comment ? hit : null;
+    if (result.value.correct) moveOn(1800);
   } catch (e) {
     toast(String(e instanceof Error ? e.message : e));
     played.value = "";
@@ -151,14 +176,15 @@ async function answer(usi: string) {
   }
 }
 function next() {
+  stop();
   result.value = null;
   played.value = "";
   index.value++;
   round.value++;
 }
-const dueText = (t: number) => {
-  const d = Math.round((t - Date.now()) / 86_400_000);
-  return d <= 0 ? "a few minutes" : d === 1 ? "1 day" : `${d} days`;
+const dueText = (at: number) => {
+  const d = Math.round((at - Date.now()) / 86_400_000);
+  return d <= 0 ? t("studyDrill.nextTimeInAFew") : t("studyDrill.nextTimeInDay", { d }, d);
 };
 
 function onKey(e: KeyboardEvent) {
@@ -177,13 +203,6 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
 .title {
   font-size: 18px;
 }
@@ -193,8 +212,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 }
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 36px;
   align-items: start;
 }
 @media (max-width: 1000px) {
@@ -203,7 +222,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   }
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -217,32 +236,26 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 .spread {
   justify-content: space-between;
 }
-.prompt {
-  font-family: var(--serif);
-  font-size: 18px;
-}
-.verdict {
-  font-family: var(--serif);
-  font-size: 18px;
-}
 .verdict.good {
   color: var(--good);
 }
 .verdict.bad {
-  color: var(--loss);
+  color: var(--bad);
 }
 .mv {
   display: flex;
   gap: 10px;
   align-items: baseline;
 }
-.comment {
+.side :deep(.comment),
+.empty :deep(.comment) {
   margin: 0;
   white-space: pre-wrap;
-  border-left: 3px solid var(--gold);
+  border-left: 3px solid var(--accent);
   padding-left: 10px;
 }
-.small {
-  font-size: 12px;
+.before {
+  margin-top: 8px;
+  color: var(--muted);
 }
 </style>

@@ -19,6 +19,10 @@ export class ChildProcess {
       this.handle = spawn(cmd, options);
     }
     this.handle.on("close", this.onClose.bind(this));
+    // Writing to an engine that just died must not take the server down; "close" reports it.
+    this.handle.stdin.on("error", () => undefined);
+    // Nobody reads stderr, and an engine that fills the pipe would block.
+    this.handle.stderr.resume();
   }
 
   get pid(): number | undefined {

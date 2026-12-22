@@ -1,9 +1,10 @@
 import { reactive } from "vue";
+import { lang } from "./lang";
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, {
     method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    headers: { "X-Kifu-Lang": lang.value, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));
@@ -29,6 +30,9 @@ export function qs(params: Record<string, unknown>): string {
 }
 
 // ---------------------------------------------------------------- types
+
+/** How far a lesson of the course has been taken. */
+export type LessonProgress = { lesson: string; step: number; done_at: number | null; updated_at: number };
 
 export type GameListItem = {
   id: number;
@@ -87,11 +91,18 @@ export type Ply = {
   cardId: number | null;
   /** For 悪手+: the opponent's threat before this move, and whether the move ignored it. */
   threatText: string;
+  /** Checked facts about why a mistake was one. */
+  why: { kind: string; text: string }[];
   missedThreat: boolean;
+  /** First move of the mate a mistake left standing (詰めろ), or "". */
+  tsumeroText: string;
 };
 
 export type Labelled = { name: string; ply: number };
+/** A tag bioshogi gave the game: a 戦法, 囲い or 手筋, on the first move it showed. */
+export type AutoTag = { name: string; kind: "attack" | "defense" | "technique" | "note"; side: "black" | "white"; ply: number | null; times: number };
 export type GameDetail = GameListItem & {
+  autoTags: AutoTag[];
   initial_sfen: string;
   notes: string;
   strategy_header: string;
@@ -155,6 +166,7 @@ export type AnalysisStatus = {
 export type Settings = {
   myNames: string[];
   engine: { path: string; options: Record<string, string | number>; movetimeMs: number; nodes: number; multipv: number; verifyFactor: number };
+  bioshogi: { enabled: boolean; path: string; ruby: string };
   engine2: { path: string; options: Record<string, string | number>; movetimeMs: number };
   grading: { coefficientInSigmoid: number; thresholds: [number, number, number, number] };
   cardMinLevel: number;
@@ -227,5 +239,5 @@ export function sideMark(side: string) {
 }
 
 export function resultChar(r: string) {
-  return r === "win" ? "勝" : r === "loss" ? "負" : r === "draw" ? "分" : "–";
+  return r === "win" ? "○" : r === "loss" ? "●" : r === "draw" ? "△" : "–";
 }

@@ -1,63 +1,62 @@
 <template>
   <div class="page">
-    <div v-if="error" class="empty">{{ error }} <a href="#/stats">Back to stats</a></div>
-    <div v-else-if="!p" class="empty">Loading…</div>
+    <div v-if="error" class="empty">{{ error }} <a href="#/stats">{{ $t("player.backToStats") }}</a></div>
+    <div v-else-if="!p" class="empty">{{ $t("common.loading") }}</div>
     <template v-else>
-      <div class="head">
-        <h1>{{ p.name }}</h1>
-        <span class="muted">
-          {{ p.totals.games }} games · {{ p.firstPlayed.slice(0, 10) }} – {{ p.lastPlayed.slice(0, 10) }}<template v-if="p.theirRating"> · rating {{ p.theirRating }}</template>
-        </span>
-        <a class="btn small" :href="`#/library?opponent=${encodeURIComponent(p.name)}`">Open in library</a>
-        <a class="btn small" :href="`#/explorer?opponent=${encodeURIComponent(p.name)}`">Openings against them</a>
-        <button type="button" class="btn small" :disabled="writing" title="A notebook page to prepare for the next game against them" @click="writePrep">Write prep sheet</button>
-      </div>
+      <PageHead :title="p.name" jp="対戦相手">
+        <template #sub>
+          {{ $t("player.gamesTo", { games: p.totals.games, firstPlayed: p.firstPlayed.slice(0, 10), lastPlayed: p.lastPlayed.slice(0, 10) }) }}<template v-if="p.theirRating">{{ $t("player.rating", { theirRating: p.theirRating }) }}</template>
+        </template>
+        <a class="btn" :href="`#/library?opponent=${encodeURIComponent(p.name)}`">{{ $t("player.openInLibrary") }}</a>
+        <a class="btn" :href="`#/explorer?opponent=${encodeURIComponent(p.name)}`">{{ $t("player.openingsAgainstThem") }}</a>
+        <button type="button" class="btn primary" :disabled="writing" :title="$t('player.aNotebookPageToPrepare')" @click="writePrep">{{ $t("player.writePrepSheet") }}</button>
+      </PageHead>
 
       <div class="tiles panel">
         <div>
-          <div class="cap">My record</div>
+          <div class="cap">{{ $t("player.myRecord") }}</div>
           <div class="stat">{{ p.totals.wins }}<small>勝</small> {{ p.totals.losses }}<small>敗</small><template v-if="p.totals.draws"> {{ p.totals.draws }}<small>分</small></template></div>
         </div>
         <div>
-          <div class="cap">Win rate</div>
+          <div class="cap">{{ $t("common.winRate") }}</div>
           <div class="stat">{{ p.totals.winRate != null ? Math.round(p.totals.winRate) : "–" }}<small>%</small></div>
         </div>
         <div>
-          <div class="cap">Recent form</div>
+          <div class="cap">{{ $t("player.recentForm") }}</div>
           <div class="form">
-            <span v-for="(r, i) in p.form" :key="i" class="res" :class="{ W: 'win', L: 'loss', D: 'draw' }[r] ?? 'none'" style="width: 24px; height: 24px; font-size: 12px">{{ { W: "勝", L: "負", D: "分" }[r] ?? "–" }}</span>
+            <span v-for="(r, i) in p.form" :key="i" class="res" :class="{ W: 'win', L: 'loss', D: 'draw' }[r] ?? 'none'">{{ { W: "○", L: "●", D: "△" }[r] ?? "–" }}</span>
           </div>
         </div>
         <div>
-          <div class="cap">My accuracy vs them</div>
+          <div class="cap">{{ $t("player.myAccuracyVsThem") }}</div>
           <div class="stat">{{ p.meanAccuracy != null ? p.meanAccuracy.toFixed(0) : "–" }}<small v-if="p.meanAccuracy != null">%</small></div>
         </div>
       </div>
 
       <div class="cols">
         <section class="panel box">
-          <div class="cap">What they play · my score</div>
+          <div class="cap">{{ $t("player.whatTheyPlayMyScore") }}</div>
           <ScoreRows :rows="p.theirOpenings" />
         </section>
         <section class="panel box">
-          <div class="cap">Their castles · my score</div>
+          <div class="cap">{{ $t("player.theirCastlesMyScore") }}</div>
           <ScoreRows :rows="p.theirCastles" />
         </section>
         <section class="panel box">
-          <div class="cap">What I played · my score</div>
+          <div class="cap">{{ $t("player.whatIPlayedMyScore") }}</div>
           <ScoreRows :rows="p.myOpenings" />
         </section>
       </div>
 
       <section class="panel box">
-        <div class="cap">Games</div>
+        <div class="cap">{{ $t("common.gamesNav") }}</div>
         <a v-for="g in p.games" :key="g.id" :href="`#/game/${g.id}`" class="game">
-          <span class="res" :class="g.myResult || 'none'" style="width: 24px; height: 24px; font-size: 12px">{{ resultChar(g.myResult) }}</span>
+          <span class="res" :class="g.myResult || 'none'">{{ resultChar(g.myResult) }}</span>
           <span>{{ g.date.slice(0, 10) }}</span>
           <span class="muted">{{ g.mySide === "black" ? "☗" : "☖" }}</span>
           <span>{{ g.strategy }}</span>
           <span class="muted">{{ g.move_count }}手</span>
-          <span v-if="g.mistakes" class="mark l3">悪手 {{ g.mistakes }}</span>
+          <span v-if="g.mistakes" class="mark l3">{{ term("悪手") }} {{ g.mistakes }}</span>
         </a>
       </section>
     </template>
@@ -66,8 +65,10 @@
 
 <script setup lang="ts">
 import { defineComponent, h, ref, watch } from "vue";
+import PageHead from "../components/PageHead.vue";
 import { api, GameListItem, resultChar, toast } from "../api";
 import { go, route } from "../router";
+import { t, term } from "../lang";
 
 const writing = ref(false);
 async function writePrep() {
@@ -133,24 +134,17 @@ const ScoreRows = defineComponent({
               ]),
             ),
           )
-        : h("div", { class: "muted small" }, "Not classified yet.");
+        : h("div", { class: "muted small" }, t("player.notClassifiedYet"));
   },
 });
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
 .tiles {
   display: flex;
   flex-wrap: wrap;
   gap: 28px;
-  padding: 16px 18px;
+  padding: 14px 0 0;
   margin-bottom: 16px;
 }
 .form {
@@ -165,7 +159,7 @@ const ScoreRows = defineComponent({
   margin-bottom: 16px;
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
 }
 .box .cap {
   margin-bottom: 10px;
@@ -192,7 +186,7 @@ const ScoreRows = defineComponent({
   background: var(--draw);
 }
 :deep(.sbar .l) {
-  background: var(--loss);
+  background: var(--lost);
 }
 :deep(.snum) {
   text-align: right;
@@ -211,8 +205,5 @@ const ScoreRows = defineComponent({
 }
 .game:hover {
   background: var(--panel-2);
-}
-.small {
-  font-size: 12px;
 }
 </style>

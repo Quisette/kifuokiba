@@ -34,6 +34,8 @@ export type AppSettings = {
   /** Daily backups to keep next to the library file; 0 turns them off. */
   autoBackupKeep: number;
   /** A second engine to compare a game's analysis with (empty path = none). */
+  /** bioshogi, an optional separate program that tags games with 戦法, 囲い and 手筋. */
+  bioshogi: { enabled: boolean; path: string; ruby: string };
   engine2: { path: string; options: Record<string, string | number>; movetimeMs: number };
 };
 
@@ -58,6 +60,7 @@ export const defaultSettings: AppSettings = {
   bookPath: "",
   autoBackupKeep: 7,
   engine2: { path: "", options: {}, movetimeMs: 1000 },
+  bioshogi: { enabled: false, path: "", ruby: "ruby" },
 };
 
 export function loadSettings(db: Db): AppSettings {
@@ -68,6 +71,7 @@ export function loadSettings(db: Db): AppSettings {
     engine: { ...defaultSettings.engine, ...(saved.engine ?? {}) },
     grading: { ...defaultSettings.grading, ...(saved.grading ?? {}) },
     accounts: { ...defaultSettings.accounts, ...(saved.accounts ?? {}) },
+    bioshogi: { ...defaultSettings.bioshogi, ...(saved.bioshogi ?? {}) },
     engine2: { ...defaultSettings.engine2, ...(saved.engine2 ?? {}) },
   };
 }

@@ -1,15 +1,14 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1 v-if="goalMate">詰将棋<template v-if="mateLen"> Mate in {{ mateLen }}</template></h1>
-      <h1 v-else-if="goalConvert">勝ち切り Win it again</h1>
-      <h1 v-else>実戦練習 Play it out</h1>
-      <span v-if="goalMate" class="muted">{{ mySideMark }} to move and mate. Every move must keep the mate; the engine defends.</span>
-      <span v-else-if="goalConvert" class="muted">You were winning here and let it slip. Play it out against the engine without letting your winning chances fall below {{ KEEP }}%.</span>
-      <span v-else class="muted">You play {{ mySideMark }} from this position; the engine answers. Good for converting won positions you let slip.</span>
-      <a v-if="backHref" class="btn small" :href="backHref">← Back</a>
-    </div>
-    <div v-if="!start" class="empty">No position given. Open a game or a card and choose "Play it out".</div>
+    <PageHead :title="goalMate ? (mateLen ? $t('practice.mateIn', { mateLen }) : $t('practice.findTheMate')) : goalConvert ? $t('common.winItAgain') : $t('common.playItOut')" :jp="goalMate ? '詰将棋' : goalConvert ? '勝ち切り' : '実戦練習'">
+      <template #sub>
+        <template v-if="goalMate">{{ $t("practice.toMoveAndMateEvery", { mySideMark }) }}</template>
+        <template v-else-if="goalConvert">{{ $t("practice.youWereWinningHereAnd", { keep: KEEP }) }}</template>
+        <template v-else>{{ $t("practice.youPlayFromThisPosition", { mySideMark }) }}</template>
+      </template>
+      <a v-if="backHref" class="btn" :href="backHref">{{ $t("practice.back") }}</a>
+    </PageHead>
+    <div v-if="!start" class="empty">{{ $t("practice.noPositionGivenOpenA") }}</div>
     <div v-else class="layout">
       <div>
         <ShogiBoard
@@ -17,8 +16,8 @@
           :last-move="lastMove"
           :allow-move="state === 'yours'"
           :flip="mySide === 'white'"
-          :black-name="mySide === 'black' ? 'You' : 'Engine'"
-          :white-name="mySide === 'white' ? 'You' : 'Engine'"
+          :black-name="mySide === 'black' ? $t('common.you') : opponent"
+          :white-name="mySide === 'white' ? $t('common.you') : opponent"
           :max-height="640"
           @move="play"
         />
@@ -26,32 +25,32 @@
       <div class="side">
         <section class="panel box">
           <div class="status" :class="state">{{ statusText }}</div>
-          <div v-if="warning" class="warning">{{ warning }}</div>
-          <div class="bar" :title="evalLabel">
+          <div v-if="warning" class="warning" role="status">{{ warning }}</div>
+          <div v-if="!goalMate || myWinRate !== null" class="bar" :title="evalLabel">
             <span :style="{ width: (myWinRate ?? 50) + '%' }"></span>
           </div>
-          <div class="muted small">{{ evalLabel }}</div>
-          <label class="field">
-            Engine time per move
+          <div v-if="!goalMate || myWinRate !== null" class="muted small">{{ evalLabel }}</div>
+          <label v-if="!goalMate" class="field">
+            {{ $t("practice.engineTimePerMove") }}
             <select v-model.number="movetimeMs" :disabled="state === 'thinking'">
-              <option :value="100">0.1 s (weak)</option>
-              <option :value="500">0.5 s</option>
-              <option :value="2000">2 s</option>
-              <option :value="5000">5 s (strong)</option>
+              <option :value="100">{{ $t("practice.n01SWeak") }}</option>
+              <option :value="500">{{ $t("common.seconds", { n: 0.5 }) }}</option>
+              <option :value="2000">{{ $t("common.seconds", { n: 2 }) }}</option>
+              <option :value="5000">{{ $t("practice.n5SStrong") }}</option>
             </select>
           </label>
           <div class="row">
-            <button type="button" class="btn" :disabled="state === 'thinking' || myMoves === 0" @click="takeBack">↶ Take back</button>
-            <button type="button" class="btn" :disabled="state === 'thinking' || moves.length === 0" @click="restart">Restart</button>
-            <button type="button" class="btn danger" :disabled="state !== 'yours'" @click="resign">{{ goalMate ? "Give up" : "Resign" }}</button>
+            <button type="button" class="btn" :disabled="state === 'thinking' || myMoves === 0" @click="takeBack"><Icon name="undo" />{{ $t("practice.takeBack") }}</button>
+            <button type="button" class="btn" :disabled="state === 'thinking' || moves.length === 0" @click="restart">{{ $t("practice.restart") }}</button>
+            <button type="button" class="btn danger" :disabled="state !== 'yours' && state !== 'stuck'" @click="resign">{{ goalMate ? $t("practice.giveUp") : $t("practice.resign") }}</button>
           </div>
         </section>
         <section class="panel box moves">
-          <div class="cap">Moves</div>
+          <div class="cap">{{ $t("common.moves") }}</div>
           <ol v-if="texts.length" :start="startPly + 1">
             <li v-for="(t, i) in texts" :key="i">{{ t }}</li>
           </ol>
-          <div v-else class="muted small">Your move.</div>
+          <div v-else class="muted small">{{ $t("common.yourMove") }}</div>
         </section>
       </div>
     </div>
@@ -60,23 +59,31 @@
 
 <script setup lang="ts">
 // Play a position out against the configured USI engine, one /api/analyze-position call per engine move.
-import { computed, ref, watch } from "vue";
+// In a mate puzzle the app's own solver defends; the engine is asked only when the solver can't tell.
+import { computed, nextTick, ref, watch } from "vue";
 import { Color, Position, formatMove } from "tsshogi";
 import { api, evalText, winRate } from "../api";
 import { route } from "../router";
+import PageHead from "../components/PageHead.vue";
 import ShogiBoard from "../components/ShogiBoard.vue";
+import { defendTsume, withDefenderHand } from "../../core/tsume";
+import { t } from "../lang";
+import Icon from "../components/Icon.vue";
 
 type Line = { score?: number; mate?: number };
 type SearchReply = { best: string; score?: number; mate?: number; lines: Line[] };
-type State = "yours" | "thinking" | "won" | "lost" | "error";
+/** stuck: a move that ends the try, but can be taken back. */
+type State = "yours" | "thinking" | "stuck" | "won" | "lost" | "error";
 
-const start = Position.newBySFEN(route.query.get("sfen") ?? "")?.sfen ?? "";
+// Mate puzzles: the user must keep a forced mate on every move.
+const goalMate = route.query.get("goal") === "mate";
+const given = Position.newBySFEN(route.query.get("sfen") ?? "")?.sfen ?? "";
+const start = goalMate && given ? withDefenderHand(given) : given;
+const opponent = goalMate ? t("practice.defence") : t("common.engine");
 const startPly = Number(start.split(" ")[3] ?? 1) - 1;
 const backHref = route.query.get("back") ? "#/" + route.query.get("back") : "";
 const mySide = start && Position.newBySFEN(start)!.color === Color.WHITE ? "white" : "black";
 const mySideMark = mySide === "black" ? "☗" : "☖";
-// Mate puzzles: the user must keep a forced mate on every move.
-const goalMate = route.query.get("goal") === "mate";
 const mateLen = goalMate ? Number(route.query.get("mate")) || 0 : 0;
 // A problem from a tsume collection: its first outcome is recorded.
 const tsumeId = Number(route.query.get("tsume")) || 0;
@@ -124,19 +131,20 @@ const myWinRate = computed(() => {
   return r === null ? null : mySide === "black" ? r : 100 - r;
 });
 const evalLabel = computed(() =>
-  score.value === null && mate.value === null ? "No evaluation yet" : `${evalText(score.value, mate.value)} · your winning chances ${Math.round(myWinRate.value ?? 50)}%`,
+  score.value === null && mate.value === null ? t("practice.noEvaluationYet") : t("practice.yourWinningChances", { evalText: evalText(score.value, mate.value), n: Math.round(myWinRate.value ?? 50) }),
 );
 const statusText = computed(
   () =>
     ({
-      yours: "Your move",
-      thinking: "Engine is thinking…",
+      yours: t("practice.yourMove"),
+      stuck: t("practice.notCheck"),
+      thinking: goalMate ? t("practice.lookingForAWayOut") : t("practice.engineIsThinking"),
       won: goalMate
-        ? `詰み. Solved in ${myMoves.value} move${myMoves.value === 1 ? "" : "s"}. 🎉`
+        ? t("practice.solvedInMove", { myMoves: myMoves.value }, myMoves.value)
         : goalConvert && lowest.value !== null
-          ? `You won${lowest.value >= KEEP ? ", never dropping below " + KEEP + "%" : ""}. The engine resigned. 🎉`
-          : "You won. The engine resigned. 🎉",
-      lost: "You lost.",
+          ? t("practice.youWonTheEngineResigned", { keep: lowest.value >= KEEP ? t("practice.neverDroppingBelow", { keep: KEEP }) : "" })
+          : t("practice.youWonTheEngineResigned2"),
+      lost: t("practice.youLost"),
       error: error.value,
     })[state.value],
 );
@@ -145,6 +153,8 @@ async function play(usi: string) {
   if (state.value !== "yours") return;
   moves.value = [...moves.value, usi];
   state.value = "thinking";
+  const local = goalMate ? await defend() : null;
+  if (local?.settled) return;
   try {
     const r = await api.post<SearchReply>("/api/analyze-position", { sfen: start, moves: moves.value, movetimeMs: movetimeMs.value });
     score.value = r.score ?? null;
@@ -152,11 +162,11 @@ async function play(usi: string) {
     const myMateSign = mySide === "black" ? 1 : -1;
     warning.value =
       goalMate && r.best && !(r.mate !== undefined && r.mate * myMateSign > 0)
-        ? "That move lets the king escape: there is no forced mate any more. Take it back and try again."
+        ? t("practice.thatMoveLetsTheKing")
         : "";
     if (goalConvert && myWinRate.value !== null) {
       lowest.value = Math.min(lowest.value ?? 100, myWinRate.value);
-      if (myWinRate.value < KEEP) warning.value = `Your winning chances are down to ${Math.round(myWinRate.value)}%. This is where it slips: take the move back and look for a safer one.`;
+      if (myWinRate.value < KEEP) warning.value = t("practice.yourWinningChancesAreDown", { n: Math.round(myWinRate.value) });
     }
     if (!r.best || r.best === "win") {
       // "resign", or "win" for an entering-king declaration by the engine.
@@ -169,11 +179,49 @@ async function play(usi: string) {
     moves.value = [...moves.value, r.best];
     state.value = matesNow ? "lost" : "yours";
   } catch (e) {
+    if (local?.reply) {
+      moves.value = [...moves.value, local.reply];
+      warning.value = t("practice.thisOneIsTooDeep");
+      state.value = "yours";
+      return;
+    }
     moves.value = moves.value.slice(0, -1);
     error.value = String(e);
     state.value = "error";
     setTimeout(() => state.value === "error" && (state.value = "yours"), 4000);
   }
+}
+
+/** Answers my move in a mate puzzle. Not settled when the solver ran out before it could tell. */
+async function defend(): Promise<{ settled: boolean; reply?: string }> {
+  // Let the board show my move first.
+  await nextTick();
+  await new Promise((r) => setTimeout(r, 30));
+  const pos = Position.newBySFEN(current.value)!;
+  const r = defendTsume(current.value);
+  score.value = mate.value = null;
+  if (r.result === "quiet") {
+    if (!tsumeId) return { settled: false };
+    warning.value = t("practice.thatIsntCheckInTsume");
+    state.value = "stuck";
+    return { settled: true };
+  }
+  if (r.result === "mated") {
+    warning.value = "";
+    state.value = "won";
+    return { settled: true };
+  }
+  const text = formatMove(pos, pos.createMoveByUSI(r.reply)!);
+  const left = mateLen - moves.value.length;
+  if (r.result === "holds") {
+    warning.value = "";
+    mate.value = r.plies * (mySide === "black" ? 1 : -1);
+  } else if (r.result === "escapes") warning.value = t("practice.getsAwayNoChecksLead", { text });
+  else if (mateLen && r.plies >= left) warning.value = t("practice.afterThereIsNoMate", { text, plies: r.plies });
+  else return { settled: false, reply: r.reply };
+  moves.value = [...moves.value, r.reply];
+  state.value = "yours";
+  return { settled: true };
 }
 
 function takeBack() {
@@ -196,17 +244,10 @@ function resign() {
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 36px;
   align-items: start;
 }
 @media (max-width: 1000px) {
@@ -220,24 +261,20 @@ function resign() {
   gap: 16px;
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.status {
-  font-family: var(--serif);
-  font-size: 20px;
 }
 .status.won {
   color: var(--win);
 }
 .status.lost,
 .status.error {
-  color: var(--loss);
+  color: var(--bad);
 }
 .warning {
-  color: var(--loss);
+  color: var(--bad);
   font-size: 13px;
 }
 .bar {
@@ -257,14 +294,10 @@ function resign() {
   gap: 8px;
   flex-wrap: wrap;
 }
-.small {
-  font-size: 12px;
-}
 .moves ol {
   margin: 0;
   padding-left: 2.5em;
   columns: 3 120px;
-  font-family: var(--serif);
   font-size: 15px;
 }
 </style>

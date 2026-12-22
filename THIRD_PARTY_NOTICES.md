@@ -10,4 +10,15 @@
 
 Runtime libraries installed from npm (tsshogi, Vue, marked, encoding-japanese, qrcode, Electron) carry their own licenses in `node_modules`.
 
-No AGPL code is included. The board is ShogiHome's (MIT), not shogi-player's.
+No AGPL code is included. [bioshogi](https://github.com/akicho8/bioshogi) (AGPL-3.0) can be used for strategy tags, but only as a separate program the user installs; nothing of it is distributed here. The board is ShogiHome's (MIT), not shogi-player's.
+
+## Zen Kaku Gothic New
+
+The app's typeface, bundled through the `@fontsource/zen-kaku-gothic-new` package.
+Copyright 2022 The Zen Project Authors (https://github.com/googlefonts/zen-kakugothic).
+Licensed under the SIL Open Font License 1.1; see [licenses/OFL-ZenKakuGothicNew.txt](licenses/OFL-ZenKakuGothicNew.txt).
+
+## Material Symbols
+
+The app's icons, from Google's [Material Symbols](https://github.com/google/material-design-icons) through the `@material-symbols/svg-400` package; the paths of the icons in use are bundled.
+Licensed under the Apache License 2.0; see [licenses/Apache-2.0-MaterialSymbols.txt](licenses/Apache-2.0-MaterialSymbols.txt).

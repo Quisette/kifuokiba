@@ -1,13 +1,21 @@
 // Background analysis queue. Per game it walks every position like ShogiHome's
 // analysis loop (src/renderer/store/analysis.ts), but stores results in the
 // library DB and reuses cached evals for positions seen in earlier games.
+import { t } from "./lang.js";
 import { EventEmitter } from "node:events";
 import { Position } from "tsshogi";
 import { Library } from "./library.js";
-import { UsiEngine, SearchLimit, SearchLine, SearchResult } from "./engine/usi.js";
+import { UsiEngine, optionsKey, SearchLimit, SearchLine, SearchResult } from "./engine/usi.js";
 import { EngineSettings } from "./settings.js";
-import { passedPosition } from "../core/threat.js";
+import { endsInMate, passedPosition } from "../core/threat.js";
 
+/** Crashes one game may cause before it is skipped, and skipped games in a row before giving up. */
+/** Time for one mate search when looking for an overlooked 詰めろ. */
+const MATE_SEARCH_MS = 1000;
+const TRIES_PER_GAME = 3;
+const MAX_FAILED_GAMES = 3;
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export type AnalysisStatus = {
   running: boolean;
   engineName: string;
@@ -18,7 +26,7 @@ export type AnalysisStatus = {
 };
 
 export function limitKey(s: EngineSettings): string {
-  return s.nodes ? `nodes:${s.nodes}` : `movetime:${s.movetimeMs}`;
+  return (s.nodes ? `nodes:${s.nodes}` : `movetime:${s.movetimeMs}`) + optionsKey(s.options);
 }
 
 function sideToMove(sfen: string): "black" | "white" {
@@ -100,16 +108,31 @@ export class AnalysisQueue extends EventEmitter {
 
   async getEngine(): Promise<UsiEngine> {
     const s = this.lib.settings.engine;
-    if (!s.path) throw new Error("No engine configured. Set the engine path in Settings.");
+    if (!s.path) throw new Error(t("server.noEngineConfiguredSetThe"));
     const key = JSON.stringify([s.path, s.options]);
     if (this.engine && this.engine.running && this.engineKey === key) return this.engine;
-    await this.engine?.quit();
-    const e = new UsiEngine(s.path, s.options);
-    await e.start();
-    this.engine = e;
-    this.engineKey = key;
-    return e;
+    // Two callers at once share one launch instead of starting two engines.
+    if (this.launching?.key !== key) {
+      const before = this.launching?.engine.catch(() => undefined);
+      const engine = (async () => {
+        await before;
+        await this.engine?.quit();
+        const e = new UsiEngine(s.path, s.options);
+        await e.start();
+        this.engine = e;
+        this.engineKey = key;
+        return e;
+      })();
+      const launch = { key, engine };
+      this.launching = launch;
+      const clear = () => {
+        if (this.launching === launch) this.launching = null;
+      };
+      engine.then(clear, clear);
+    }
+    return this.launching!.engine;
   }
+  private launching: { key: string; engine: Promise<UsiEngine> } | null = null;
 
   /** One-off search used by card review and the "try a move" panel. */
   async searchPosition(position: string, sfenAfter: string, limit?: SearchLimit, multipv = 1) {
@@ -172,27 +195,51 @@ export class AnalysisQueue extends EventEmitter {
     this.running = true;
     this.stopRequested = false;
     this.error = "";
+    let failedInARow = 0;
     try {
       while (this.queue.length && !this.stopRequested) {
         const id = this.queue.shift()!;
-        try {
-          await this.analyseGame(id);
-        } catch (e) {
-          // Keep the evals found so far; the game can be queued again.
-          this.lib.db.run("UPDATE games SET analysis_status = 'none' WHERE id = ? AND analysis_status = 'queued'", id);
-          throw e;
+        // An engine that can't be started stops the queue; one that crashes is restarted.
+        // The evals found so far are kept, so another try goes on where it stopped.
+        let failure: unknown = null;
+        for (let attempt = 0; attempt < TRIES_PER_GAME && !this.stopRequested; attempt++) {
+          try {
+            await this.getEngine();
+          } catch (e) {
+            this.markNotAnalysed(id);
+            throw e;
+          }
+          try {
+            await this.analyseGame(id);
+            failure = null;
+            break;
+          } catch (e) {
+            failure = e;
+          }
         }
-        if (!this.stopRequested) this.done++;
+        if (failure) {
+          this.markNotAnalysed(id);
+          if (++failedInARow >= MAX_FAILED_GAMES) throw failure;
+          this.error = t("server.skippedAGame", { message: message(failure) });
+          continue;
+        }
+        if (this.stopRequested) continue;
+        failedInARow = 0;
+        this.done++;
       }
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
-      for (const id of this.queue) this.lib.db.run("UPDATE games SET analysis_status = 'none' WHERE id = ? AND analysis_status = 'queued'", id);
+      for (const id of this.queue) this.markNotAnalysed(id);
       this.queue = [];
     } finally {
       this.running = false;
       this.current = null;
       this.emitStatus();
     }
+  }
+
+  private markNotAnalysed(id: number) {
+    this.lib.db.run("UPDATE games SET analysis_status = 'none' WHERE id = ? AND analysis_status = 'queued'", id);
   }
 
   private async analyseGame(id: number) {
@@ -235,7 +282,7 @@ export class AnalysisQueue extends EventEmitter {
     const factor = settings.verifyFactor ?? 0;
     if (factor > 1) {
       const deep: SearchLimit = settings.nodes ? { nodes: settings.nodes * factor } : { movetimeMs: settings.movetimeMs * factor };
-      const deepKey = settings.nodes ? `nodes:${settings.nodes * factor}` : `movetime:${settings.movetimeMs * factor}`;
+      const deepKey = limitKey({ ...settings, nodes: settings.nodes * factor, movetimeMs: settings.movetimeMs * factor });
       const flagged = this.lib.db
         .all<{ ply: number }>("SELECT ply FROM plies WHERE game_id = ? AND (level >= 2 OR missed != '') ORDER BY ply", id)
         .flatMap((r) => [r.ply - 1, r.ply]);
@@ -253,6 +300,7 @@ export class AnalysisQueue extends EventEmitter {
       }
     }
     await this.findThreats(id, engine, limit, lk);
+    if (!this.stopRequested) await this.findTsumero(id, engine, limit);
     if (this.stopRequested) {
       this.lib.db.run("UPDATE games SET analysis_status = 'none' WHERE id = ? AND analysis_status = 'queued'", id);
       return;
@@ -281,12 +329,58 @@ export class AnalysisQueue extends EventEmitter {
         if (cached) threat = cached.best_usi;
         else {
           const e = toBlackView(passed, await engine.search(`sfen ${passed}`, limit));
+          if (this.stopRequested) return; // cut short: not worth keeping
           this.lib.storeEval(passed, e, engine.name, key);
           threat = e.best;
         }
       }
       this.lib.db.run("UPDATE plies SET threat_usi = ? WHERE game_id = ? AND ply = ?", threat, id, r.ply);
     }
+  }
+
+  /**
+   * Mistakes that overlooked 詰めろ: the opponent would have mated had the mover
+   * passed, and after the move played still can. Positions the mover had already
+   * lost to a mate don't count. Without a proven mate on both sides, nothing is stored.
+   */
+  private async findTsumero(id: number, engine: UsiEngine, limit: SearchLimit) {
+    this.lib.db.run("UPDATE plies SET tsumero = '' WHERE game_id = ? AND tsumero != ''", id);
+    const rows = this.lib.db.all<{ ply: number; sfen: string; prev_sfen: string; prev_mate: number | null }>(
+      `SELECT p.ply, p.sfen, q.sfen prev_sfen, q.mate prev_mate FROM plies p JOIN plies q ON q.game_id = p.game_id AND q.ply = p.ply - 1
+       WHERE p.game_id = ? AND p.ply > 0 AND p.level >= 2 ORDER BY p.ply`,
+      id,
+    );
+    for (const r of rows) {
+      const passed = passedPosition(r.prev_sfen);
+      const lostAlready = r.prev_mate !== null && r.prev_mate < 0 === (sideToMove(r.prev_sfen) === "black");
+      if (!passed || lostAlready) continue;
+      try {
+        // The position after the move first: it is the one that usually has no mate.
+        if (!(await this.provenMate(engine, r.sfen, limit)) || this.stopRequested) continue;
+        const line = await this.provenMate(engine, passed, limit);
+        if (line && !this.stopRequested) this.lib.db.run("UPDATE plies SET tsumero = ? WHERE game_id = ? AND ply = ?", line.join(" "), id, r.ply);
+      } catch {
+        // An engine that can't cope with "go mate" must not cost the game its analysis.
+        this.noMateSearch.add(engine.path);
+        return;
+      }
+      if (this.stopRequested) return;
+    }
+  }
+  /** Engines that hung or died on "go mate". */
+  private noMateSearch = new Set<string>();
+
+  /** A mate for the side to move that holds up when replayed, or null. */
+  private async provenMate(engine: UsiEngine, sfen: string, limit: SearchLimit): Promise<string[] | null> {
+    if (!this.noMateSearch.has(engine.path)) {
+      const r = await engine.mate(`sfen ${sfen}`, MATE_SEARCH_MS);
+      if (r.status === "mate") return endsInMate(sfen, r.moves) ? r.moves : null;
+      if (r.status !== "notimplemented") return null;
+      this.noMateSearch.add(engine.path);
+    }
+    // No mate solver: an ordinary search may still announce a mate.
+    const best = (await engine.search(`sfen ${sfen}`, limit)).lines[0];
+    return best?.scoreMate !== undefined && best.scoreMate > 0 && endsInMate(sfen, best.pv) ? best.pv : null;
   }
 
   async shutdown() {

@@ -1,90 +1,85 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h1>復習カード Mistake review</h1>
-      <a class="btn small" href="#/puzzles">詰将棋 Mates from my games</a>
-      <span v-if="queue.length" class="serif progress-label">{{ index + 1 }} / {{ queue.length }}</span>
-      <div class="progress" v-if="queue.length"><span :style="{ width: (index / queue.length) * 100 + '%' }"></span></div>
+    <PageHead :title="$t('common.mistakeCards')" jp="復習">
       <label class="field">
-        Deck
+        {{ $t("review.deck") }}
         <select v-model="deck" @change="load">
-          <option value="">All cards</option>
-          <option value="phase:opening">序盤 only</option>
-          <option value="phase:middlegame">中盤 only</option>
-          <option value="phase:endgame">終盤 only</option>
-          <option value="kind:missed_mate">Missed mates</option>
-          <option value="kind:manual">My own cards</option>
-          <option value="kind:guess">From guess the move</option>
-          <option value="leech:1">Leeches (missed 4+ times)</option>
-          <optgroup v-if="decks.length" label="My decks">
-            <option v-for="d in decks" :key="d.id" :value="`deck:${d.id}`">{{ d.name }} ({{ d.due }} due)</option>
+          <option value="">{{ $t("review.allCards") }}</option>
+          <option value="phase:opening">{{ $t("review.only") }}</option>
+          <option value="phase:middlegame">{{ $t("review.only2") }}</option>
+          <option value="phase:endgame">{{ $t("review.only3") }}</option>
+          <option value="kind:missed_mate">{{ $t("review.missedMates") }}</option>
+          <option value="kind:manual">{{ $t("review.myOwnCards") }}</option>
+          <option value="kind:guess">{{ $t("review.fromGuessTheMove") }}</option>
+          <option value="leech:1">{{ $t("review.leechesMissed4Times") }}</option>
+          <optgroup v-if="decks.length" :label="$t('review.myDecks')">
+            <option v-for="d in decks" :key="d.id" :value="`deck:${d.id}`">{{ $t("review.due", { d: d.name, due: d.due }) }}</option>
           </optgroup>
-          <option value="custom">Custom…</option>
+          <option value="custom">{{ $t("review.custom") }}</option>
         </select>
       </label>
-      <button v-if="savedDeck" type="button" class="btn small" :title="`Delete the deck ${savedDeck.name} (its cards stay)`" @click="deleteDeck">Delete deck</button>
+      <button v-if="savedDeck" type="button" class="btn" :title="$t('review.deleteTheDeckItsCards', { savedDeck: savedDeck.name })" @click="deleteDeck">{{ $t("review.deleteDeck") }}</button>
       <label class="field">
-        Mode
+        {{ $t("review.mode") }}
         <select v-model="cram" @change="load">
-          <option :value="false">Due today</option>
-          <option :value="true">Practise all</option>
+          <option :value="false">{{ $t("review.dueToday") }}</option>
+          <option :value="true">{{ $t("review.practiseAll") }}</option>
         </select>
       </label>
-      <a class="btn small" :href="`/api/cards/export/anki${deckQuery()}`" download="kifu-study-cards.txt" title="Tab-separated file for Anki's File → Import (the chosen deck)">Export to Anki</a>
-    </div>
+      <a class="btn" :href="`/api/cards/export/anki${deckQuery()}`" download="kifu-study-cards.txt" :title="$t('review.tabSeparatedFileForAnkis')">{{ $t("review.exportToAnki") }}</a>
+    </PageHead>
 
-    <form v-if="deck === 'custom'" class="builder panel" @submit.prevent="saveDeck">
+    <form v-if="deck === 'custom'" class="builder" @submit.prevent="saveDeck">
       <label v-for="f in FACETS" :key="f.key" class="field">
         {{ f.label }}
         <select v-model="custom[f.key]" @change="load">
-          <option value="">Any</option>
+          <option value="">{{ $t("common.any") }}</option>
           <option v-for="o in facets?.[f.key] ?? []" :key="o.value" :value="o.value">{{ f.name(o.value) }} ({{ o.due }}/{{ o.total }})</option>
         </select>
       </label>
       <label class="field">
-        Phase
+        {{ $t("common.phase") }}
         <select v-model="custom.phase" @change="load">
-          <option value="">Any</option>
+          <option value="">{{ $t("common.any") }}</option>
           <option value="opening">序盤</option>
           <option value="middlegame">中盤</option>
           <option value="endgame">終盤</option>
         </select>
       </label>
       <label class="field">
-        Deck name
-        <input v-model="deckName" placeholder="e.g. 四間飛車 drops" />
+        {{ $t("review.deckName") }}
+        <input v-model="deckName" :placeholder="$t('review.eGDrops')" />
       </label>
-      <button type="submit" class="btn" :disabled="!deckName.trim() || !Object.values(custom).some(Boolean)">Save as deck</button>
-      <span class="muted small">Counts are due / total.</span>
+      <button type="submit" class="btn" :disabled="!deckName.trim() || !Object.values(custom).some(Boolean)">{{ $t("review.saveAsDeck") }}</button>
+      <span class="muted small">{{ $t("review.countsAreDueTotal") }}</span>
     </form>
 
-    <div v-if="loading" class="empty">Loading…</div>
+    <div v-if="loading" class="empty">{{ $t("common.loading") }}</div>
     <div v-else-if="!card" class="empty">
-      <div class="serif" style="font-size: 20px; margin-bottom: 6px">{{ total ? "今日の復習は完了 · All done for now" : "No cards yet" }}</div>
-      <div v-if="!total">Cards are made automatically from your 悪手 and 大悪手 once games are analysed, or with “Make card” on any position.</div>
+      <div class="serif" style="font-size: 20px; margin-bottom: 6px">{{ total ? $t("review.allDoneForNow") : $t("review.noCardsYet") }}</div>
+      <div v-if="!total">{{ $t("review.cardsAreMadeAutomaticallyFrom") }}</div>
       <div v-if="session.reviewed" class="session">
-        This session: {{ session.reviewed }} card{{ session.reviewed === 1 ? "" : "s" }}, {{ session.right }} right first time
-        ({{ Math.round((session.right / session.reviewed) * 100) }}%) in {{ sessionMinutes }}.
-        <template v-if="session.missedPhases.length"> Most misses in {{ session.missedPhases[0] }}.</template>
+        {{ $t("review.thisSessionCardRightFirst", { reviewed: session.reviewed, right: session.right, n: Math.round((session.right / session.reviewed) * 100), sessionMinutes }, session.reviewed) }}
+        <template v-if="session.missedPhases.length"> {{ $t("review.mostMissesIn", { missedPhases: session.missedPhases[0] }) }}</template>
       </div>
-      <div v-else-if="savedDeck">{{ savedDeck.total }} card{{ savedDeck.total === 1 ? "" : "s" }} in this deck.</div>
-      <div v-else-if="total">{{ total }} card{{ total === 1 ? "" : "s" }} in all. Next one is due {{ nextDue }}.</div>
+      <div v-else-if="savedDeck">{{ $t("review.cardInThisDeck", { total: savedDeck.total }, savedDeck.total) }}</div>
+      <div v-else-if="total">{{ $t("review.cardInAllNextOne", { total, nextDue }, total) }}</div>
       <div v-if="session.reviewed" class="row" style="justify-content: center; margin-top: 10px">
-        <a class="btn small" href="#/puzzles">Mates from my games</a>
-        <a class="btn small" href="#/repertoire">Opening drill</a>
+        <a class="btn small" href="#/puzzles">{{ $t("review.matesFromMyGames") }}</a>
+        <a class="btn small" href="#/repertoire">{{ $t("common.openingDrill") }}</a>
       </div>
-      <button v-if="total" type="button" class="btn" style="margin-top: 12px" @click="cram = true; load()">Practise all anyway</button>
+      <button v-if="total" type="button" class="btn" style="margin-top: 12px" @click="cram = true; load()">{{ $t("review.practiseAllAnyway") }}</button>
     </div>
 
     <div v-else class="layout">
       <section class="board-col">
-        <div class="prompt serif">{{ card.side === "black" ? "☗" : "☖" }}番 · Find a better move</div>
+        <div class="prompt">{{ $t("review.toMoveFindTheBetter", { side: card.side === "black" ? "☗" : "☖" }) }}</div>
         <div class="muted ctx">
-          From {{ card.black }} vs {{ card.white }} {{ card.date ? "· " + card.date.slice(0, 10) : "" }} · before move {{ card.ply }} ·
-          <a :href="`#/game/${card.game_id}?ply=${card.ply - 1}`">open game here</a>
-          <span v-if="card.kind === 'missed_mate'" class="mark l4" style="margin-left: 6px">詰みあり</span>
-          <span v-if="card.kind === 'guess'" class="mark l1" style="margin-left: 6px" title="Made from a guess in guess-the-move mode">次の一手</span>
-          <span v-if="card.leech" class="mark l3" style="margin-left: 6px" :title="`Missed ${card.lapses} times`">leech</span>
+          {{ $t("review.fromVsBeforeMove", { black: card.black, white: card.white, date: card.date ? "· " + card.date.slice(0, 10) : "", ply: card.ply }) }}
+          <a :href="`#/game/${card.game_id}?ply=${card.ply - 1}`">{{ $t("review.openGameHere") }}</a>
+          <span v-if="card.kind === 'missed_mate'" class="mark l4" style="margin-left: 6px">{{ $t("review.thereWasAMate") }}</span>
+          <span v-if="card.kind === 'guess'" class="mark l1" style="margin-left: 6px" :title="$t('review.madeFromAGuessIn')">{{ $t("review.nextMove") }}</span>
+          <span v-if="card.leech" class="mark l3" style="margin-left: 6px" :title="$t('review.missedTimes', { lapses: card.lapses })">{{ $t("review.leech") }}</span>
         </div>
         <ShogiBoard
           :sfen="shownSfen"
@@ -98,55 +93,63 @@
           @move="onMove"
         />
         <div class="row" style="margin-top: 10px">
-          <span class="muted">{{ checking ? "Checking your move…" : answer ? "" : "Play your answer on the board." }}</span>
+          <span class="muted">{{ checking ? $t("common.checkingYourMove") : answer ? "" : $t("common.playYourAnswerOnThe") }}</span>
           <span style="margin-left: auto; display: flex; gap: 8px">
-            <button type="button" class="btn" :disabled="!!answer" @click="hint = true">Hint</button>
-            <button type="button" class="btn" :disabled="!!answer" @click="reveal">Show answer</button>
+            <button type="button" class="btn" :disabled="!!answer" @click="hint = true">{{ $t("common.hint") }}</button>
+            <button type="button" class="btn" :disabled="!!answer" @click="reveal">{{ $t("review.showAnswer") }}</button>
           </span>
         </div>
-        <div v-if="hint && !answer" class="panel hint">Hint: move your {{ hintText }}.</div>
-        <div v-if="card.note" class="panel hint">📝 {{ card.note }}</div>
+        <div v-if="hint && !answer" class="hint">{{ $t("review.hintMoveYour", { hintText }) }}</div>
+        <div v-if="card.note" class="hint"><Icon name="edit_note" /> {{ card.note }}</div>
       </section>
 
       <section class="side-col">
+        <div class="panel box where">
+          <div class="progress-label"><b>{{ index + 1 }}</b> {{ $t("review.of", { queue: queue.length }) }}</div>
+          <div class="progress"><span :style="{ width: ((index + (answer ? 1 : 0)) / queue.length) * 100 + '%' }"></span></div>
+          <div class="muted small">
+            {{ $t("review.cardsInAllReviewedToday", { total: counts?.total ?? 0, reviewedToday: counts?.reviewedToday ?? 0 }) }}<template v-if="counts?.leeches">, <span :title="$t('review.cardsFailed4Times')">{{ $t("review.leech2", { leeches: counts.leeches }, counts.leeches) }}</span></template>
+          </div>
+        </div>
         <div v-if="answer" class="panel box">
           <div class="verdict serif" :class="answer.correct ? 'ok' : 'ng'">
-            {{ answer.correct ? "Good ✓" : answer.revealed ? "Answer" : "Not quite ✗" }}
+            {{ answer.correct ? $t("review.good") : answer.revealed ? $t("review.answer") : $t("review.notQuite") }}
           </div>
           <div v-if="answer.checkedByEngine && answer.loss != null" class="muted" style="font-size: 13px">
-            Your move loses {{ answer.loss.toFixed(1) }} pts of win rate against the best (≤ {{ okLoss }} counts as correct).
+            {{ $t("review.yourMoveLosesPtsOf", { loss: answer.loss.toFixed(1), okLoss }) }}
           </div>
           <div class="cmp">
             <template v-if="answer.answerText">
-              <span class="cap">You</span><span class="serif">{{ answer.answerText }}</span>
+              <span class="cap">{{ $t("common.you") }}</span><span class="serif">{{ answer.answerText }}</span>
             </template>
-            <span class="cap">Best</span><span class="serif">{{ card.bestText }}</span>
-            <span class="cap">In game</span>
+            <span class="cap">{{ $t("common.best") }}</span><span class="serif">{{ card.bestText }}</span>
+            <span class="cap">{{ $t("review.inGame") }}</span>
             <span class="serif">
-              {{ card.playedText }} <span v-if="card.level >= 1" class="mark" :class="'l' + card.level">{{ ["", "緩手", "疑問手", "悪手", "大悪手"][card.level] }}</span>
-              <span class="muted" style="font-family: var(--sans); font-size: 12px"> −{{ card.loss.toFixed(1) }} pts</span>
+              {{ card.playedText }} <span v-if="card.level >= 1" class="mark" :class="'l' + card.level">{{ term(["", "緩手", "疑問手", "悪手", "大悪手"][card.level]) }}</span>
+              <span class="muted" style="font-family: var(--sans); font-size: 12px"> {{ $t("common.pts", { loss: card.loss.toFixed(1) }) }}</span>
             </span>
           </div>
-          <div v-if="card.threatText" class="threat-note">狙いの見落とし · In the game you ignored the threat <b class="serif">{{ card.threatText }}</b>.</div>
-          <div v-if="card.pvText" class="muted pv">読み筋 {{ card.pvText }}</div>
+          <WhyFacts v-if="why.length" :facts="why" :title="$t('review.whyTheGameMoveWas')" />
+          <div v-if="card.threatText" class="threat-note">{{ $t("review.inTheGameYouIgnored") }} <b class="serif">{{ card.threatText }}</b>.</div>
+          <div v-if="card.pvText" class="muted pv">{{ $t("review.line", { line: card.pvText }) }}</div>
           <div class="row">
-            <button type="button" class="btn small" @click="replay">{{ replaying ? "Stop" : "Replay line" }}</button>
-            <button type="button" class="btn small" @click="notebookOpen = true">Add to notebook</button>
-            <a class="btn small" :href="`#/practice?sfen=${encodeURIComponent(card.sfen)}&back=review`" title="Play this position out against the engine">Play it out</a>
-            <button type="button" class="btn small" @click="suspend">Suspend card</button>
+            <button type="button" class="btn small" @click="replay">{{ replaying ? $t("common.stop") : $t("review.replayLine") }}</button>
+            <button type="button" class="btn small" @click="notebookOpen = true">{{ $t("common.addToNotebook") }}</button>
+            <a class="btn small" :href="`#/practice?sfen=${encodeURIComponent(card.sfen)}&back=review`" :title="$t('common.playThisPositionOutAgainst')">{{ $t("common.playItOut") }}</a>
+            <button type="button" class="btn small" @click="suspend">{{ $t("review.suspendCard") }}</button>
           </div>
         </div>
         <div v-if="answer && card.leech" class="panel box leech">
-          <div class="cap">Missed {{ card.lapses }} times</div>
-          <div style="font-size: 13px">Drilling alone isn't sticking. Write down the idea you keep missing (it shows on the card next time), study the game around it, or suspend the card.</div>
+          <div class="cap">{{ $t("review.missedTimes", { lapses: card.lapses }) }}</div>
+          <div style="font-size: 13px">{{ $t("review.drillingAloneIsntStickingWrite") }}</div>
           <textarea v-model="noteDraft" rows="2" placeholder="e.g. 角の利きが通っている時は先に受ける" @blur="saveNote"></textarea>
           <div class="row">
-            <a class="btn small" :href="`#/game/${card.game_id}?ply=${card.ply - 1}`">Study the game</a>
-            <button type="button" class="btn small" @click="saveNote">Save note</button>
+            <a class="btn small" :href="`#/game/${card.game_id}?ply=${card.ply - 1}`">{{ $t("review.studyTheGame") }}</a>
+            <button type="button" class="btn small" @click="saveNote">{{ $t("review.saveNote") }}</button>
           </div>
         </div>
         <div v-if="answer" class="grades">
-          <div class="cap" style="grid-column: 1 / -1">How well did you know it?</div>
+          <div class="cap" style="grid-column: 1 / -1">{{ $t("review.howWellDidYouKnow") }}</div>
           <button
             v-for="r in ratings"
             :key="r"
@@ -155,23 +158,17 @@
             :class="{ on: answer.suggested === r }"
             @click="rate(r)"
           >
-            {{ r[0].toUpperCase() + r.slice(1) }}
+            {{ RATING[r] }}
             <small>{{ preview(r) }}</small>
           </button>
-        </div>
-        <div class="panel box stats">
-          <span><span class="cap">Due</span><br /><b class="serif">{{ counts?.due ?? 0 }}</b></span>
-          <span><span class="cap">Cards</span><br /><b class="serif">{{ counts?.total ?? 0 }}</b></span>
-          <span><span class="cap">Today</span><br /><b class="serif">{{ counts?.reviewedToday ?? 0 }}</b></span>
-          <span title="Cards failed 4+ times"><span class="cap">Leeches</span><br /><b class="serif">{{ counts?.leeches ?? 0 }}</b></span>
         </div>
       </section>
     </div>
 
     <AddToNotebook
       v-if="notebookOpen && card"
-      :snippet="`:::shogi-view{game=${card.game_id} ply=${card.ply - 1}}\n:::\n\nBest: ${card.bestText} · In game: ${card.playedText} (${card.pvText})`"
-      :default-title="`Card: ${card.bestText}`"
+      :snippet="`:::shogi-view{game=${card.game_id} ply=${card.ply - 1}}\n:::\n\n${$t('review.bestInGame', { bestText: card.bestText, playedText: card.playedText, pvText: card.pvText })}`"
+      :default-title="$t('review.card', { bestText: card.bestText })"
       @close="notebookOpen = false"
     />
   </div>
@@ -180,12 +177,16 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { Position } from "tsshogi";
+import PageHead from "../components/PageHead.vue";
 import { api, Card, qs, Settings, toast } from "../api";
 import { route } from "../router";
 import { Rating } from "../../core/sm2";
 import { scheduleCard, SchedulerName } from "../../core/scheduler";
 import ShogiBoard from "../components/ShogiBoard.vue";
+import WhyFacts from "../components/WhyFacts.vue";
 import AddToNotebook from "../components/AddToNotebook.vue";
+import { htmlLang, t, term } from "../lang";
+import Icon from "../components/Icon.vue";
 
 type Answer = {
   correct: boolean;
@@ -207,6 +208,14 @@ const deck = ref(route.query.get("deck") ? `deck:${route.query.get("deck")}` : r
 // A prep sheet link practises all of that opponent's cards, not just the due ones.
 const cram = ref(!!route.query.get("opponent"));
 const answer = ref<Answer | null>(null);
+const why = ref<{ kind: string; text: string }[]>([]);
+watch(answer, async (a) => {
+  why.value = [];
+  const id = card.value?.id;
+  if (!a || !id) return;
+  const facts = await api.get<typeof why.value>(`/api/cards/${id}/why`).catch(() => []);
+  if (card.value?.id === id && answer.value) why.value = facts;
+});
 const checking = ref(false);
 const hint = ref(false);
 const notebookOpen = ref(false);
@@ -223,13 +232,13 @@ const card = computed(() => queue.value[index.value] ?? null);
 type Facet = { value: string; total: number; due: number };
 type FacetKey = "myOpening" | "opponent" | "tag" | "moveKind" | "side";
 type SavedDeck = { id: number; name: string; due: number; total: number };
-const KIND_NAMES: Record<string, string> = { drop: "打 Drops", capture: "取る Captures", check: "王手 Checks", promotion: "成 Promotions", king: "玉 King moves", quiet: "他 Quiet moves" };
+const KIND_NAMES: Record<string, string> = { drop: t("common.drops"), capture: t("common.captures"), check: t("common.checks"), promotion: t("common.promotions"), king: t("common.king"), quiet: t("common.quiet") };
 const FACETS: { key: FacetKey; label: string; name: (v: string) => string }[] = [
-  { key: "myOpening", label: "My opening", name: (v) => v },
-  { key: "opponent", label: "Opponent", name: (v) => v },
-  { key: "tag", label: "Tag", name: (v) => "#" + v },
-  { key: "moveKind", label: "Kind of move", name: (v) => KIND_NAMES[v] ?? v },
-  { key: "side", label: "Side", name: (v) => (v === "black" ? "☗ 先手" : "☖ 後手") },
+  { key: "myOpening", label: t("common.myOpening"), name: (v) => v },
+  { key: "opponent", label: t("common.opponent"), name: (v) => v },
+  { key: "tag", label: t("common.tag"), name: (v) => "#" + v },
+  { key: "moveKind", label: t("review.kindOfMove"), name: (v) => KIND_NAMES[v] ?? v },
+  { key: "side", label: t("common.side"), name: (v) => (v === "black" ? "☗ 先手" : "☖ 後手") },
 ];
 const decks = ref<SavedDeck[]>([]);
 const facets = ref<Record<FacetKey, Facet[]> | null>(null);
@@ -246,11 +255,11 @@ async function saveDeck() {
   decks.value = await api.get<SavedDeck[]>("/api/decks");
   deck.value = `deck:${d.id}`;
   deckName.value = "";
-  toast(`Saved the deck ${d.name}.`);
+  toast(t("review.savedTheDeck", { d: d.name }));
   await load();
 }
 async function deleteDeck() {
-  if (!savedDeck.value || !confirm(`Delete the deck ${savedDeck.value.name}? Its cards stay.`)) return;
+  if (!savedDeck.value || !confirm(t("review.deleteTheDeckItsCards2", { savedDeck: savedDeck.value.name }))) return;
   await api.del(`/api/decks/${savedDeck.value.id}`);
   deck.value = "";
   await load();
@@ -262,6 +271,9 @@ async function load() {
   queue.value = await api.get<Card[]>("/api/cards" + deckQuery({ due: cram.value ? "" : "1" }));
   queue.value = queue.value.filter((c) => !c.suspended);
   if (cram.value) queue.value.sort(() => Math.random() - 0.5);
+  // The Today page shows one card: start with it, and answer it if a move was already played there.
+  const first = queue.value.findIndex((c) => c.id === Number(route.query.get("card")));
+  if (first > 0) queue.value.unshift(...queue.value.splice(first, 1));
   index.value = 0;
   resetCard();
   counts.value = await api.get("/api/cards/counts");
@@ -269,7 +281,12 @@ async function load() {
   okLoss.value = st.cardOkLoss;
   sched.value = { scheduler: st.scheduler, desiredRetention: st.desiredRetention };
   loading.value = false;
+  if (first >= 0 && route.query.get("play") && !playedFromLink) {
+    playedFromLink = true;
+    void onMove(route.query.get("play")!);
+  }
 }
+let playedFromLink = false;
 onMounted(load);
 
 function resetCard() {
@@ -301,15 +318,15 @@ const shownLast = computed(() => {
 const arrows = computed(() => (shownPositions.value.length ? [] : card.value ? [{ usi: card.value.best_usi }] : []));
 
 const pieceNames: Record<string, string> = {
-  pawn: "歩 pawn", lance: "香 lance", knight: "桂 knight", silver: "銀 silver", gold: "金 gold", bishop: "角 bishop",
-  rook: "飛 rook", king: "玉 king", promPawn: "と", promLance: "成香", promKnight: "成桂", promSilver: "成銀", horse: "馬 horse", dragon: "龍 dragon",
+  pawn: t("review.pawn"), lance: t("review.lance"), knight: t("review.knight"), silver: t("review.silver"), gold: t("review.gold"), bishop: t("review.bishop"),
+  rook: t("review.rook"), king: t("review.king"), promPawn: "と", promLance: "成香", promKnight: "成桂", promSilver: "成銀", horse: t("review.horse"), dragon: t("review.dragon"),
 };
 const hintText = computed(() => {
   if (!card.value) return "";
   const m = Position.newBySFEN(card.value.sfen)?.createMoveByUSI(card.value.best_usi);
   if (!m) return "?";
   const name = pieceNames[m.pieceType] ?? m.pieceType;
-  return typeof m.from === "string" ? `${name} from your hand (drop)` : name;
+  return typeof m.from === "string" ? t("review.fromYourHandDrop", { name }) : name;
 });
 
 async function onMove(usi: string) {
@@ -320,7 +337,7 @@ async function onMove(usi: string) {
     const r = await api.post<Answer & { legal: boolean }>(`/api/cards/${card.value.id}/answer`, { usi });
     if (!r.legal) {
       userMove.value = null;
-      toast("That move is not legal here");
+      toast(t("review.thatMoveIsNotLegal"));
       return;
     }
     answer.value = { ...r, usi };
@@ -355,7 +372,7 @@ function preview(r: Rating) {
     sched.value,
   );
   const mins = (n.dueAt - now) / 60000;
-  return mins < 60 ? `${Math.round(mins)}分` : `${n.intervalDays}日`;
+  return mins < 60 ? t("review.minutes", { n: Math.round(mins) }) : t("review.days", { n: n.intervalDays });
 }
 
 const noteDraft = ref("");
@@ -365,7 +382,7 @@ async function saveNote() {
   if (!c || noteDraft.value === c.note) return;
   await api.patch(`/api/cards/${c.id}`, { note: noteDraft.value });
   c.note = noteDraft.value;
-  toast("Note saved to the card");
+  toast(t("review.noteSavedToTheCard"));
 }
 
 // Tally for the end-of-session summary; a card counts once, on its first rating.
@@ -373,7 +390,7 @@ const session = reactive({ reviewed: 0, right: 0, startedAt: Date.now(), seen: n
 const PHASE_JA: Record<string, string> = { opening: "序盤", middlegame: "中盤", endgame: "終盤" };
 const sessionMinutes = computed(() => {
   const m = Math.max(1, Math.round((Date.now() - session.startedAt) / 60000));
-  return `${m} min`;
+  return t("review.min", { m });
 });
 async function rate(r: Rating) {
   if (!card.value) return;
@@ -392,7 +409,7 @@ async function rate(r: Rating) {
     usi: answer.value?.usi ?? "",
     loss: answer.value?.loss ?? null,
   });
-  if (res.becameLeech) toast(`Missed ${res.lapses} times, so this card is now a leech. Next time, write down the idea or study the game.`, 6000);
+  if (res.becameLeech) toast(t("review.missedTimesSoThisCard", { lapses: res.lapses }), 6000);
   card.value.lapses = res.lapses;
   card.value.leech = card.value.leech || res.becameLeech;
   counts.value = await api.get("/api/cards/counts");
@@ -404,7 +421,7 @@ async function rate(r: Rating) {
 async function suspend() {
   if (!card.value) return;
   await api.patch(`/api/cards/${card.value.id}`, { suspended: true });
-  toast("Card suspended");
+  toast(t("review.cardSuspended"));
   index.value++;
   resetCard();
 }
@@ -440,70 +457,60 @@ function onKey(e: KeyboardEvent) {
 onMounted(() => window.addEventListener("keydown", onKey));
 onUnmounted(() => window.removeEventListener("keydown", onKey));
 
+const RATING: Record<string, string> = { again: t("common.again"), hard: t("review.hard"), good: t("review.good2"), easy: t("review.easy") };
 const nextDue = computed(() => {
   const at = counts.value?.nextDueAt;
-  if (at == null) return "when you make more cards";
+  if (at == null) return t("review.whenYouMakeMoreCards");
   const mins = Math.max(1, Math.round((at - Date.now()) / 60000));
-  if (mins < 60) return `in ${mins} min`;
-  if (mins < 48 * 60) return `in ${Math.round(mins / 60)} h`;
-  return `on ${new Date(at).toLocaleDateString()}`;
+  if (mins < 60) return t("review.inMin", { mins });
+  if (mins < 48 * 60) return t("review.inH", { n: Math.round(mins / 60) });
+  const on = new Date(at).toLocaleDateString(htmlLang.value);
+  return t("review.on", { on });
 });
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 18px;
-  margin-bottom: 16px;
-}
 .threat-note {
   font-size: 13px;
-  color: var(--loss);
+  color: var(--bad);
 }
 .builder {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px 14px;
-  padding: 12px 14px;
+  padding: 14px;
+  background: var(--panel-2);
+  border-radius: 6px;
   margin-bottom: 16px;
 }
-.builder .small {
-  font-size: 12px;
-}
 .leech {
-  border-color: var(--loss);
+  border-color: var(--bad);
 }
-.progress-label {
-  font-size: 22px;
+.progress-label b {
+  font-size: 30px;
+  font-weight: 900;
 }
 .progress {
-  flex: 1 1 200px;
-  height: 8px;
+  height: 6px;
   background: var(--line);
   border-radius: 4px;
-  margin-bottom: 8px;
   display: flex;
 }
 .progress span {
-  background: var(--gold);
+  background: var(--accent);
   border-radius: 4px;
 }
 .layout {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: 36px;
   align-items: flex-start;
 }
 .board-col {
-  flex: 3 1 480px;
+  flex: 1.7 1 480px;
   min-width: 0;
   max-width: 900px;
-}
-.prompt {
-  font-size: 22px;
 }
 .ctx {
   font-size: 13px;
@@ -516,18 +523,20 @@ const nextDue = computed(() => {
   flex-wrap: wrap;
 }
 .hint {
+  background: var(--panel-2);
+  border-radius: 6px;
   margin-top: 10px;
   padding: 10px 12px;
 }
 .side-col {
-  flex: 2 1 320px;
+  flex: 1 1 300px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 .box {
-  padding: 16px;
+  padding: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -544,7 +553,7 @@ const nextDue = computed(() => {
   color: var(--good);
 }
 .verdict.ng {
-  color: var(--loss);
+  color: var(--bad);
 }
 .cmp {
   display: grid;
@@ -579,21 +588,16 @@ const nextDue = computed(() => {
   cursor: pointer;
 }
 .grade.on {
-  border-color: var(--gold);
-  color: var(--gold-soft);
+  border-color: var(--select);
+  background: var(--select);
+  color: var(--on-select);
+}
+.grade.on small {
+  color: inherit;
 }
 .grade small {
   font-size: 12px;
   font-weight: 400;
   color: var(--muted);
-}
-.stats {
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 22px;
-  font-size: 13px;
-}
-.stats b {
-  font-size: 20px;
 }
 </style>

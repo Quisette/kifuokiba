@@ -1,25 +1,43 @@
 <template>
-  <header class="top">
-    <a href="#/" class="brand">
-      <span class="koma-logo">譜</span>
-      <span class="serif">棋譜帖</span>
+  <div class="app">
+  <aside class="sidebar" :class="{ open: moreOpen }">
+    <a href="#/" class="brand" :aria-label="$t('app.kifuStudyHome')">
+      <span class="koma-logo" aria-hidden="true">譜</span>
+      <span class="word">棋譜帖</span>
     </a>
-    <nav aria-label="Main">
-      <a v-for="n in nav" :key="n.name" :href="`#/${n.name}`" :class="{ on: active(n.name) }">{{ n.label }}</a>
+    <nav :aria-label="$t('app.main')">
+      <div v-for="g in nav" :key="g.title" class="group">
+        <div v-if="g.title" class="gtitle">{{ g.title }}</div>
+        <a v-for="n in g.items" :key="n.name" :href="`#/${n.name}`" :class="{ on: active === n.name, tab: n.tab }" :aria-current="active === n.name ? 'page' : undefined" :title="n.label" @click="moreOpen = false">
+          <Icon :name="n.icon" />
+          <span class="label">{{ n.label }}</span>
+          <span v-if="n.name === 'review' && due > 0" class="count" :title="$t('app.due', { due })">{{ due }}</span>
+        </a>
+      </div>
+      <LangPicker v-if="moreOpen" class="phone-lang" />
+      <button type="button" class="more tab" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">
+        <Icon name="menu" />
+        <span class="label">{{ $t("common.more") }}</span>
+      </button>
     </nav>
-    <div class="right">
-      <a v-if="live.analysis?.running" href="#/library?analysed=no" class="analysis-pill" :title="live.analysis.engineName">
-        <span class="dot"></span>
-        <template v-if="live.analysis.current?.verifying">確認中 {{ live.analysis.current.verifying.done + 1 }}/{{ live.analysis.current.verifying.total }}</template>
-        <template v-else>分析中 {{ live.analysis.current ? `${live.analysis.current.ply}/${live.analysis.current.total}` : "" }}</template>
-        <span class="muted">· {{ live.analysis.queued.length }} queued</span>
+    <div class="foot">
+      <a v-if="live.analysis?.running" href="#/library?analysed=no" class="engine" :title="live.analysis.engineName">
+        <span class="pulse"></span>
+        <span class="label">
+          <template v-if="live.analysis.current?.verifying">{{ $t("app.checking", { done: live.analysis.current.verifying.done + 1, total: live.analysis.current.verifying.total }) }}</template>
+          <template v-else>{{ $t("app.analysing", { current: live.analysis.current ? `${live.analysis.current.ply}/${live.analysis.current.total}` : "" }) }}</template>
+          <span class="muted"> {{ $t("app.queued", { queued: live.analysis.queued.length }) }}</span>
+        </span>
       </a>
-      <span v-else-if="live.analysis?.error" class="analysis-pill err" :title="live.analysis.error">Engine error</span>
-      <a href="#/review" class="btn small" :class="{ on: due > 0 }">復習 {{ due }}</a>
+      <span v-else-if="live.analysis?.error" class="engine err" :title="live.analysis.error"><span class="label">{{ $t("app.engineError") }}</span></span>
+      <button type="button" class="help-btn" :title="$t('app.keyboardShortcuts')" @click="helpDialog?.showModal()"><Icon name="keyboard" /><span class="label">{{ $t("app.shortcuts") }}</span></button>
+      <LangPicker class="label" />
     </div>
-  </header>
-  <main>
-    <Dashboard v-if="route.name === 'home'" />
+  </aside>
+  <!-- Keyed, so a new language redraws the page and asks the server for its texts again.
+       A lesson keeps its place instead: all its texts are here already. -->
+  <main :key="route.name === 'lesson' ? '' : lang">
+    <Today v-if="route.name === 'home'" />
     <Library v-else-if="route.name === 'library'" />
     <Game v-else-if="route.name === 'game'" :key="route.params[0]" :id="Number(route.params[0])" />
     <Review v-else-if="route.name === 'review'" />
@@ -27,32 +45,41 @@
     <Explorer v-else-if="route.name === 'explorer'" />
     <Board v-else-if="route.name === 'board'" :key="route.params[0] ?? ''" />
     <StudyDrill v-else-if="route.name === 'drill'" :key="route.params[0]" />
+    <Learn v-else-if="route.name === 'learn'" />
+    <Joseki v-else-if="route.name === 'joseki'" />
+    <Lesson v-else-if="route.name === 'lesson'" :key="route.params[0]" />
     <RecordGame v-else-if="route.name === 'record'" />
     <Player v-else-if="route.name === 'player'" />
     <Repertoire v-else-if="route.name === 'repertoire'" />
     <Puzzles v-else-if="route.name === 'puzzles'" />
     <Practice v-else-if="route.name === 'practice'" :key="route.query.toString()" />
     <Guess v-else-if="route.name === 'guess'" :key="route.query.toString()" />
+    <Judge v-else-if="route.name === 'judge'" />
+    <Recall v-else-if="route.name === 'recall'" :key="route.query.toString()" />
     <Notebooks v-else-if="route.name === 'notes'" />
     <Settings v-else-if="route.name === 'settings'" />
-    <div v-else class="page"><div class="empty">Page not found. <a href="#/">Home</a></div></div>
+    <div v-else class="page"><div class="empty">{{ $t("app.pageNotFound") }} <a href="#/">{{ $t("app.home") }}</a></div></div>
   </main>
+  </div>
   <div v-if="live.toast" class="toast" role="status">{{ live.toast }}</div>
-  <dialog ref="helpDialog" class="help panel" aria-labelledby="help-title" @click.self="helpDialog?.close()">
-    <h2 id="help-title" class="serif">Keyboard shortcuts</h2>
+  <dialog ref="helpDialog" class="help float" aria-labelledby="help-title" @click.self="helpDialog?.close()">
+    <h2 id="help-title" >{{ $t("app.keyboardShortcuts2") }}</h2>
     <div v-for="g in shortcuts" :key="g.title" class="help-group">
       <div class="cap">{{ g.title }}</div>
       <div v-for="[k, what] in g.keys" :key="k" class="help-row"><kbd>{{ k }}</kbd><span>{{ what }}</span></div>
     </div>
-    <button type="button" class="btn small" @click="helpDialog?.close()">Close</button>
+    <button type="button" class="btn small" @click="helpDialog?.close()">{{ $t("app.close") }}</button>
   </dialog>
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { route } from "./router";
+import LangPicker from "./components/LangPicker.vue";
+import Icon from "./components/Icon.vue";
+import type { IconName } from "./icons";
 import { api, live, toast } from "./api";
-import Dashboard from "./views/Dashboard.vue";
+import Today from "./views/Today.vue";
 import Library from "./views/Library.vue";
 import Game from "./views/Game.vue";
 import Review from "./views/Review.vue";
@@ -60,28 +87,64 @@ import Stats from "./views/Stats.vue";
 import Explorer from "./views/Explorer.vue";
 import Board from "./views/Board.vue";
 import StudyDrill from "./views/StudyDrill.vue";
+import Learn from "./views/Learn.vue";
+import Joseki from "./views/Joseki.vue";
+import Lesson from "./views/Lesson.vue";
 import RecordGame from "./views/RecordGame.vue";
 import Player from "./views/Player.vue";
 import Notebooks from "./views/Notebooks.vue";
 import Practice from "./views/Practice.vue";
 import Guess from "./views/Guess.vue";
+import Judge from "./views/Judge.vue";
+import Recall from "./views/Recall.vue";
 import Puzzles from "./views/Puzzles.vue";
 import Repertoire from "./views/Repertoire.vue";
 import Settings from "./views/Settings.vue";
+import { lang, t } from "./lang";
 
 // On a phone (phone access), notes and settings can't be changed, so they're left out.
 const remote = !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
-const nav = [
-  { name: "home", label: "ホーム Home" },
-  { name: "library", label: "棋譜庫 Library" },
-  { name: "review", label: "復習 Review" },
-  { name: "stats", label: "統計 Stats" },
-  { name: "explorer", label: "定跡 Explorer" },
-  { name: "board", label: "検討 Board" },
-  { name: "notes", label: "研究 Notes" },
-  { name: "settings", label: "設定 Settings" },
-].filter((n) => !remote || (n.name !== "notes" && n.name !== "settings"));
-const active = (name: string) => route.name === name || (name === "library" && (route.name === "game" || route.name === "record" || route.name === "guess")) || (name === "stats" && route.name === "player") || (name === "review" && (route.name === "puzzles" || route.name === "practice")) || (name === "explorer" && route.name === "repertoire") || (name === "board" && route.name === "drill");
+// `tab` items make the bottom bar on phones.
+type NavItem = { name: string; icon: IconName; label: string; tab?: boolean };
+const groups = computed<{ title: string; items: NavItem[] }[]>(() => [
+  { title: "", items: [{ name: "home", icon: "today", label: t("app.today"), tab: true }] },
+  {
+    title: t("common.gamesNav"),
+    items: [
+      { name: "library", icon: "library_books", label: t("common.library"), tab: true },
+      { name: "explorer", icon: "account_tree", label: t("common.openings") },
+      { name: "stats", icon: "bar_chart", label: t("common.stats") },
+    ],
+  },
+  {
+    title: t("app.practice"),
+    items: [
+      { name: "review", icon: "style", label: t("common.mistakeCards"), tab: true },
+      { name: "puzzles", icon: "extension", label: t("common.mates") },
+      { name: "repertoire", icon: "route", label: t("common.openingDrill") },
+      { name: "judge", icon: "balance", label: t("common.judgePositions") },
+      { name: "recall", icon: "psychology", label: t("app.fromMemory") },
+    ],
+  },
+  {
+    title: t("app.study"),
+    items: [
+      { name: "learn", icon: "school", label: t("common.learn") },
+      { name: "board", icon: "grid_on", label: t("common.studyBoard"), tab: true },
+      { name: "notes", icon: "auto_stories", label: t("common.notebooks") },
+    ],
+  },
+  { title: "", items: [{ name: "settings", icon: "settings", label: t("common.settings") }] },
+]);
+const nav = computed(() =>
+  groups.value
+  .map((g) => ({ ...g, items: g.items.filter((n) => !remote || (n.name !== "notes" && n.name !== "settings")) }))
+  .filter((g) => g.items.length),
+);
+// Pages without their own entry light up the one they belong to.
+const PARENT: Record<string, string> = { game: "library", record: "library", guess: "library", player: "stats", practice: "puzzles", drill: "board", lesson: "learn", joseki: "learn" };
+const active = computed(() => PARENT[route.name] ?? route.name);
+const moreOpen = ref(false);
 
 const due = ref(0);
 async function refreshDue() {
@@ -94,21 +157,22 @@ async function refreshDue() {
 onMounted(refreshDue);
 
 const helpDialog = ref<HTMLDialogElement | null>(null);
-const shortcuts = [
-  { title: "Anywhere", keys: [["?", "This list"], ["/", "Search the library"], ["Ctrl/⌘ V", "Import a copied kifu and open it"]] },
+const shortcuts = computed(() => [
+  { title: t("app.anywhere"), keys: [["?", t("app.thisList")], ["/", t("app.searchTheLibrary")], ["Ctrl/⌘ V", t("app.importACopiedKifuAnd")]] },
   {
-    title: "Game",
+    title: t("common.game"),
     keys: [
-      ["← →", "Previous / next move"],
-      ["Home End", "Start / end of the game"],
-      ["[ ]", "Previous / next mistake"],
-      ["f", "Flip the board"],
+      ["← →", t("app.previousNextMove")],
+      ["Home End", t("app.startEndOfTheGame")],
+      ["[ ]", t("app.previousNextMistake")],
+      ["f", t("app.flipTheBoard")],
     ],
   },
-  { title: "Study board", keys: [["← →", "Previous / next move"], ["Home End", "Start / end of the line"], ["f", "Flip the board"]] },
-  { title: "Review", keys: [["1 2 3 4", "Again / Hard / Good / Easy"], ["Space Enter", "The suggested grade"]] },
-  { title: "Guess the move", keys: [["→ Enter", "Next move"], ["s", "Skip this move"], ["Backspace", "Take the last guess back"]] },
-];
+  { title: t("common.studyBoard"), keys: [["← →", t("app.previousNextMove")], ["Home End", t("app.startEndOfTheLine")], ["f", t("app.flipTheBoard")]] },
+  { title: t("app.review"), keys: [["1 2 3 4", t("app.againHardGoodEasy")], ["Space Enter", t("app.theSuggestedGrade")]] },
+  { title: t("common.guessTheMove"), keys: [["→ Enter", t("app.nextMove")], ["s", t("app.skipThisMove")], ["Backspace", t("app.takeTheLastGuessBack")]] },
+  { title: t("common.judgePositions"), keys: [["1 … 5", t("app.clearlyWorseClearlyBetter")], ["→ Enter", t("app.nextPosition")]] },
+]);
 // Global keys, ignored while typing in a field.
 function onGlobalKey(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null;
@@ -127,8 +191,8 @@ function onGlobalKey(e: KeyboardEvent) {
 // Ctrl/⌘+V outside a text field: a copied kifu (KIF, KI2, CSA, SFEN/USI) is imported and opened.
 const KIFU_HINT = /手合割|先手：|^\s*1\s+\S+[（(]|^\s*[▲☗]|^V2|^PI|^[+-]\d{4}[A-Z]{2}|^position\s|^sfen\s|^[1-9lnsgkrbp+/]{17,}\s[bw]\s/im;
 async function onGlobalPaste(e: ClipboardEvent) {
-  const t = e.target as HTMLElement | null;
-  if (remote || (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable))) return;
+  const target = e.target as HTMLElement | null;
+  if (remote || (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable))) return;
   const text = e.clipboardData?.getData("text") ?? "";
   if (text.trim().length < 8 || !KIFU_HINT.test(text)) return;
   e.preventDefault();
@@ -136,18 +200,18 @@ async function onGlobalPaste(e: ClipboardEvent) {
     const r = await api.post<{ results: { status: string; id: number }[] }>("/api/import", { text });
     const ok = r.results.filter((x) => x.status !== "error");
     const first = ok[0];
-    if (!first) return toast("That doesn't look like a kifu.");
+    if (!first) return toast(t("app.thatDoesntLookLikeA"));
     live.libraryVersion++;
     if (r.results.length > 1) {
       // Several games: show them in the library rather than opening one.
       const added = ok.filter((x) => x.status === "added").length;
       const dups = ok.length - added;
       const failed = r.results.length - ok.length;
-      toast(`Imported ${added} game${added === 1 ? "" : "s"}${dups ? `, ${dups} already there` : ""}${failed ? `, ${failed} unreadable` : ""}.`);
+      toast(t("app.importedGame", { dups: dups ? t("app.alreadyThere", { dups }) : "", failed: failed ? t("app.unreadable", { failed }) : "", added }, added));
       location.hash = "#/library";
       return;
     }
-    toast(first.status === "added" ? "Imported the kifu from the clipboard." : "Already in the library; opening it.");
+    toast(first.status === "added" ? t("app.importedTheKifuFromThe") : t("app.alreadyInTheLibraryOpening"));
     location.hash = `#/game/${first.id}`;
   } catch (err) {
     toast(String(err));
@@ -165,120 +229,265 @@ watch(() => [live.libraryVersion, route.name], refreshDue);
 </script>
 
 <style scoped>
+.app {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  min-height: 100vh;
+}
+main {
+  min-width: 0;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 10px 12px;
+  background: var(--bg-deep);
+  overflow-y: auto;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 18px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 22px;
+  font-weight: 900;
+}
+.brand:hover {
+  color: var(--text);
+}
+/* The outline of a shogi piece. */
+.koma-logo {
+  width: 32px;
+  height: 36px;
+  flex: none;
+  clip-path: polygon(50% 0, 86% 16%, 100% 100%, 0 100%, 14% 16%);
+  background: var(--bad);
+  color: var(--on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 5px;
+  font-size: 17px;
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.gtitle {
+  padding: 0 8px 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+nav a,
+.more,
+.help-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+nav a:hover,
+.more:hover,
+.help-btn:hover {
+  background: var(--line-soft);
+}
+nav .icon,
+.help-btn .icon {
+  width: 24px;
+  height: 24px;
+}
+.foot .langs {
+  margin: 10px 4px 0;
+}
+.phone-lang {
+  display: none;
+}
+nav a.on {
+  background: var(--select);
+  color: var(--on-select);
+  font-weight: 700;
+}
+.count {
+  margin-left: auto;
+  min-width: 24px;
+  padding: 0 7px;
+  border-radius: 12px;
+  background: var(--bad);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.more {
+  display: none;
+}
+.foot {
+  margin-top: auto;
+  padding-top: 16px;
+  font-size: 14px;
+}
+.engine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+.engine.err {
+  color: var(--bad);
+}
+.pulse {
+  width: 8px;
+  height: 8px;
+  margin: 0 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--good);
+  animation: pulse 1.2s infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+/* Narrow windows: the icons alone. */
+@media (max-width: 1100px) and (min-width: 701px) {
+  .app {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .word,
+  .gtitle,
+  .label {
+    display: none;
+  }
+  .brand {
+    padding: 0 4px 18px;
+  }
+  nav a {
+    position: relative;
+  }
+  .count {
+    position: absolute;
+    top: 1px;
+    right: -4px;
+    min-width: 18px;
+    padding: 0 4px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+}
+/* Phones: a bottom bar, and everything else behind More. */
+@media (max-width: 700px) {
+  .app {
+    display: block;
+    padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  }
+  .sidebar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 60;
+    height: auto;
+    max-height: 85vh;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+  }
+  .brand,
+  .gtitle,
+  .foot {
+    display: none;
+  }
+  nav {
+    flex-direction: row;
+    gap: 0;
+  }
+  .group {
+    display: contents;
+  }
+  nav a:not(.tab) {
+    display: none;
+  }
+  .more {
+    display: flex;
+  }
+  nav a,
+  .more {
+    position: relative;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    min-height: 52px;
+    padding: 0 2px;
+    font-size: 12px;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .label {
+    white-space: nowrap;
+  }
+  .count {
+    position: absolute;
+    top: 2px;
+    left: 56%;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .sidebar.open nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .sidebar.open nav a {
+    display: flex;
+  }
+  .phone-lang {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: center;
+    padding: 6px 0;
+  }
+}
 .help {
   color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--edge);
-  border-radius: 10px;
-  padding: 20px 24px;
-  min-width: min(420px, 90vw);
+  padding: 22px 26px;
+  min-width: min(440px, 90vw);
 }
 .help::backdrop {
-  background: rgb(0 0 0 / 55%);
+  background: rgb(0 0 0 / 45%);
 }
 .help h2 {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
 }
 .help-group {
   margin-bottom: 14px;
 }
 .help-row {
   display: grid;
-  grid-template-columns: 110px 1fr;
+  grid-template-columns: 130px 1fr;
   gap: 12px;
-  font-size: 14px;
   padding: 3px 0;
 }
-kbd {
-  font-family: var(--mono, monospace);
-  font-size: 12px;
-  border: 1px solid var(--line-2);
-  border-radius: 4px;
-  padding: 1px 6px;
+.help-row kbd {
   justify-self: start;
-}
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
-  padding: 10px 28px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-deep);
-  position: sticky;
-  top: 0;
-  z-index: 50;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text);
-  text-decoration: none;
-  font-size: 22px;
-  letter-spacing: 0.1em;
-}
-.koma-logo {
-  width: 30px;
-  height: 34px;
-  clip-path: polygon(50% 0, 86% 16%, 100% 100%, 0 100%, 14% 16%);
-  background: var(--gold);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 4px;
-  font-family: var(--serif);
-  font-weight: 900;
-  color: var(--on-accent);
-  font-size: 16px;
-}
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-nav a {
-  padding: 10px 12px;
-  color: var(--text);
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-}
-nav a.on {
-  color: var(--gold-soft);
-  border-bottom-color: var(--gold);
-  font-weight: 600;
-}
-.right {
-  margin-left: auto;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.analysis-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  padding: 6px 10px;
-  border-radius: 14px;
-  border: 1px solid var(--line-2);
-  color: var(--text);
-  text-decoration: none;
-}
-.analysis-pill.err {
-  border-color: var(--loss);
-  color: var(--loss);
-}
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--gold);
-  animation: pulse 1.2s infinite;
-}
-@keyframes pulse {
-  50% {
-    opacity: 0.3;
-  }
 }
 </style>

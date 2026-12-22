@@ -308,6 +308,9 @@ describe("library API", () => {
     expect(root.moves.map((m: { usi: string }) => m.usi)).toEqual(["7g7f", "2g2f"]);
     expect(root.moves[0]).toMatchObject({ count: 10, score: 40, text: "☗７六歩" });
 
+    expect(await api("POST", "/api/book/test", { path: file })).toMatchObject({ ok: true, positions: 3, exact: true, onDisk: false });
+    expect(await api("POST", "/api/book/test", { path: file + ".7z" })).toMatchObject({ ok: false });
+
     const games = await api("GET", "/api/games");
     const blunder = games.find((g: { move_count: number }) => g.move_count === 5);
     const b = await api("GET", `/api/games/${blunder.id}/book`);
@@ -571,7 +574,8 @@ describe("streamed analysis", () => {
     expect(lines.length).toBeGreaterThanOrEqual(2);
     const depths = lines.map((e) => e.data.lines[0].depth);
     expect(depths.at(-1)).toBeGreaterThan(depths[0]);
-    expect(lines[0].data.lines).toHaveLength(2);
+    // The first event may come between the two lines the engine writes for one depth.
+    expect(lines.at(-1)!.data.lines).toHaveLength(2);
     expect(lines[0].data.lines[0].text).toMatch(/^△/);
     const done = ev.at(-1)!;
     expect(done.event).toBe("done");
@@ -801,7 +805,7 @@ describe("drilling a study", () => {
     expect(black.positions.map((p: { depth: number }) => p.depth)).toEqual([0, 2]);
     const second = black.positions[1];
     expect(second.accepted.map((a: { usi: string; main: boolean }) => [a.usi, a.main])).toEqual([["2g2f", true], ["6g6f", false]]);
-    expect(second.comment).toBe("居飛車");
+    expect(second.accepted[0].comment).toBe("居飛車");
     expect(second.lastMove.usi).toBe("3c3d");
     expect(second.path).toEqual([0, 0]);
     // ☖ answers △3四歩 and △8四歩; after ☗6六歩 the study has no ☖ move, so nothing is asked there.
@@ -846,6 +850,46 @@ describe("threats", () => {
     // In check: nothing to pass.
     expect(await api("POST", "/api/threat", { sfen: "4k4/9/9/9/9/9/9/4r4/4K4 b - 1" })).toEqual({ status: "check" });
     await expect(api("POST", "/api/threat", { sfen: "nonsense" })).rejects.toThrow(/bad sfen/);
+  });
+});
+
+describe("overlooked 詰めろ", () => {
+  const play = async (sfen: string, moves: string, date: string) => {
+    const { Record: Rec, RecordMetadataKey, exportKIF } = await import("tsshogi");
+    const rec = Rec.newByUSI(`position sfen ${sfen} moves ${moves}`) as InstanceType<typeof Rec>;
+    rec.metadata.setStandardMetadata(RecordMetadataKey.BLACK_NAME, "me");
+    rec.metadata.setStandardMetadata(RecordMetadataKey.WHITE_NAME, "tsumero");
+    rec.metadata.setStandardMetadata(RecordMetadataKey.START_DATETIME, date);
+    const id = (await api("POST", "/api/import", { text: exportKIF(rec) })).results[0].id;
+    await api("POST", "/api/analysis", { ids: [id] });
+    await waitIdle();
+    const g = await api("GET", `/api/games/${id}`);
+    return { id, p1: g.plies[1] };
+  };
+
+  it("marks a mistake that left a threatened mate standing", async () => {
+    // △5八金打 is threatened. ☗9六歩 also leaves the rook on 2六 to the bishop on 5三, which makes it a mistake.
+    const { id, p1 } = await play("k8/9/4b4/9/9/7R1/P3p4/9/4K4 b g 1", "9g9f 5c2f", "2026/10/03");
+    expect(p1.level).toBeGreaterThanOrEqual(2);
+    expect(p1.tsumero).toBe("G*5h");
+    expect(p1.tsumeroText).toContain("５八金");
+    expect(p1.why[0]).toMatchObject({ kind: "tsumero" });
+    expect(p1.why[0].text).toContain("mate in 1 with ☖５八金");
+    const card = (await api("GET", "/api/cards?opponent=tsumero"))[0];
+    expect((await api("GET", `/api/cards/${card.id}/why`))[0].kind).toBe("tsumero");
+    expect((await api("GET", "/api/stats")).threats.tsumero).toBeGreaterThanOrEqual(1);
+    await api("DELETE", `/api/games/${id}`);
+  });
+
+  it("says nothing when the mistake did stop the mate, or there was none", async () => {
+    // ☗4九玉 loses the rook all the same, but steps out of the mate.
+    const out = await play("k8/9/4b4/9/9/7R1/P3p4/9/4K4 b g 1", "5i4i 5c2f", "2026/10/04");
+    expect(out.p1.level).toBeGreaterThanOrEqual(2);
+    expect(out.p1.tsumero).toBe("");
+    const none = await play("k8/9/4b4/9/9/7R1/P8/9/4K4 b g 1", "9g9f 5c2f", "2026/10/05");
+    expect(none.p1.level).toBeGreaterThanOrEqual(2);
+    expect(none.p1.tsumeroText).toBe("");
+    for (const g of [out, none]) await api("DELETE", `/api/games/${g.id}`);
   });
 });
 
