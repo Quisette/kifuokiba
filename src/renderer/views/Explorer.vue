@@ -176,7 +176,7 @@ watch(
   { immediate: true },
 );
 
-type BookMove = { usi: string; text: string; count: number | null };
+type BookMove = { usi: string; text: string; count: number | null; score: number | null; choice: boolean };
 const bookMoves = ref<BookMove[]>([]);
 watch(
   sfen,
@@ -189,8 +189,8 @@ watch(
   },
   { immediate: true },
 );
-const bookUsis = computed(() => new Set(bookMoves.value.map((b) => b.usi)));
-const bookOnly = computed(() => bookMoves.value.filter((b) => !data.value?.moves.some((m) => m.usi === b.usi)).slice(0, 6));
+const bookUsis = computed(() => new Set(bookMoves.value.filter((b) => b.choice).map((b) => b.usi)));
+const bookOnly = computed(() => bookMoves.value.filter((b) => b.choice && !data.value?.moves.some((m) => m.usi === b.usi)).slice(0, 6));
 
 const arrows = computed(() => (data.value?.moves ?? []).slice(0, 3).map((m) => ({ usi: m.usi })));
 

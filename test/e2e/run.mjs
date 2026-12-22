@@ -574,6 +574,9 @@ try {
 
   await page.goto(base + "/#/settings");
   await page.waitForSelector("form");
+  await page.click("text=Test book");
+  await page.waitForSelector("text=/OK: \\d+ positions/");
+  check(true, "Settings says what the opening book holds");
   await page.click("text=Test engine");
   await page.waitForSelector("details.opts", { timeout: 20000 });
   await page.click("details.opts summary");

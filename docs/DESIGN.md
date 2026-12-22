@@ -100,7 +100,10 @@ Ordered by value for the daily study loop. ✅ marks items that are built.
 ### Data from elsewhere
 
 - Tsume: Crossing-Void/tsume-shogi, downloaded on request because it states no licence (`fetchers/github-tsume.ts`).
-- Worth adding, all MIT according to their release pages: YaneuraOu's 新ペタショック定跡 (2.33 million positions; needs an on-disk book reader first) and 互角局面集2025 (even positions to play from).
+- ✅ **Large opening books** (`server/book.ts`). YaneuraOu's 新ペタショック定跡 (MIT according to its release page; the user downloads it, it isn't bundled) is one 493 MB text file sorted by position. Read into memory it took 21 s and 2.3 GB, so sorted books of 20 MB or more are found by binary search on disk: about 0.1 ms per position and nothing to load. Unsorted books still go into memory.
+  - It holds only positions with ☗ to move, so a position that isn't found is looked up again turned by 180°.
+  - It lists every move it searched, poor ones included (5八玉 at -200 is "in the book"). `choices()` keeps those within 100 centipawns of the best; books that count played moves are taken whole.
+- Worth adding, MIT according to its release page: 互角局面集2025 (even positions to play from).
 - Never in this public repository: kifu or commentary collected from other sites.
 
 ### Ideas from the December review

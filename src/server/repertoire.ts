@@ -73,7 +73,7 @@ export function repertoire(
   for (const a of byPos.values()) {
     if (a.games.size < minCount) continue;
     const engineBest = [...a.best.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? "";
-    const bookMoves = new Set((opts.book?.moves(a.sfen) ?? []).map((m) => m.usi));
+    const bookMoves = new Set((opts.book?.choices(a.sfen) ?? []).map((m) => m.usi));
     const played: RepertoireMove[] = [...a.moves.entries()]
       .map(([usi, m]) => {
         const avgLoss = m.lossN ? m.lossSum / m.lossN : null;

@@ -95,8 +95,20 @@
         </details>
         <label class="field">
           Opening book (YaneuraOu .db, optional)
-          <input v-model="s.bookPath" placeholder="/path/to/standard_book.db" />
+          <input v-model="s.bookPath" placeholder="/path/to/user_book1.db" />
         </label>
+        <div class="row">
+          <button type="button" class="btn" :disabled="!s.bookPath || testingBook" @click="testBook">{{ testingBook ? "Reading…" : "Test book" }}</button>
+          <span v-if="bookTest" role="status" :style="{ color: bookTest.ok ? 'var(--good)' : 'var(--bad)' }">
+            <template v-if="bookTest.ok">OK: {{ bookTest.exact ? "" : "about " }}{{ bookTest.positions?.toLocaleString() }} positions<template v-if="bookTest.first?.length">, starting with {{ bookTest.first.join("、") }}</template></template>
+            <template v-else>{{ bookTest.error }}</template>
+          </span>
+        </div>
+        <div class="muted small">
+          A large free one is YaneuraOu's
+          <a href="https://github.com/yaneurao/YaneuraOu/releases/tag/new_petabook233" target="_blank" rel="noreferrer">新ペタショック定跡</a>
+          (MIT, 73 MB to download, 493 MB unpacked). Unpack the .7z and enter the path of the .db file.
+        </div>
         <label class="check"><input v-model="s.autoAnalyze" type="checkbox" /> Analyse new imports automatically</label>
         <div class="muted small">
           A real engine is needed for meaningful analysis, for example YaneuraOu with a 水匠 NNUE eval. For testing, the bundled
@@ -403,6 +415,19 @@ async function testTags() {
 async function retag() {
   await api.post("/api/tagger/run", { redo: true });
   await loadTagger();
+}
+const testingBook = ref(false);
+const bookTest = ref<{ ok: boolean; positions?: number; exact?: boolean; first?: string[]; error?: string } | null>(null);
+async function testBook() {
+  testingBook.value = true;
+  bookTest.value = null;
+  try {
+    bookTest.value = await api.post("/api/book/test", { path: s.value!.bookPath });
+  } catch (e) {
+    bookTest.value = { ok: false, error: String(e) };
+  } finally {
+    testingBook.value = false;
+  }
 }
 const options2 = ref("");
 const testing2 = ref(false);

@@ -32,7 +32,7 @@ import { InitialPositionSFEN, Position } from "tsshogi";
 import { explore } from "./explorer.js";
 import { syncLishogi } from "./fetchers/sync.js";
 import { FolderWatcher } from "./watch.js";
-import { BookCache } from "./book.js";
+import { BookCache, OpeningBook } from "./book.js";
 import { insightsFromStats } from "./insights.js";
 import { checkGuess, GuessError } from "./guess.js";
 import { LanServer } from "./lan.js";
@@ -342,7 +342,17 @@ export function createApp(opts: AppOptions) {
     const book = await loadBook();
     if (!book) return { configured: false, moves: [] };
     const sfen = url.searchParams.get("sfen") || InitialPositionSFEN.STANDARD;
-    return { configured: true, moves: book.moves(sfen).map((m) => ({ ...m, text: moveText(sfen, m.usi) })) };
+    const choices = new Set(book.choices(sfen).map((m) => m.usi));
+    return { configured: true, moves: book.moves(sfen).map((m) => ({ ...m, text: moveText(sfen, m.usi), choice: choices.has(m.usi) })) };
+  });
+  route("POST", "/api/book/test", async (_r, _u, _p, body) => {
+    try {
+      const book = await OpeningBook.load(String((body as { path?: string }).path ?? ""));
+      if (!book.size) return { ok: false, error: "No book positions in this file. It must be a YaneuraOu .db book, unpacked." };
+      return { ok: true, positions: book.size, exact: book.exactSize, onDisk: book.onDisk, first: book.choices(InitialPositionSFEN.STANDARD).slice(0, 3).map((m) => moveText(InitialPositionSFEN.STANDARD, m.usi)) };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
   });
   route("POST", "/api/games/:id/guess", async (_r, _u, p, body) => {
     const b = body as { ply: number; usi: string };
@@ -384,7 +394,7 @@ export function createApp(opts: AppOptions) {
     let alternatives: { usi: string; text: string; count: number | null }[] = [];
     for (let k = 1; k < plies.length; k++) {
       const before = plies[k - 1].sfen;
-      const moves = book.moves(before);
+      const moves = book.choices(before);
       if (moves.some((m) => m.usi === plies[k].usi)) {
         inBook.push(k);
         continue;

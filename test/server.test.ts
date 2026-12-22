@@ -308,6 +308,9 @@ describe("library API", () => {
     expect(root.moves.map((m: { usi: string }) => m.usi)).toEqual(["7g7f", "2g2f"]);
     expect(root.moves[0]).toMatchObject({ count: 10, score: 40, text: "☗７六歩" });
 
+    expect(await api("POST", "/api/book/test", { path: file })).toMatchObject({ ok: true, positions: 3, exact: true, onDisk: false });
+    expect(await api("POST", "/api/book/test", { path: file + ".7z" })).toMatchObject({ ok: false });
+
     const games = await api("GET", "/api/games");
     const blunder = games.find((g: { move_count: number }) => g.move_count === 5);
     const b = await api("GET", `/api/games/${blunder.id}/book`);
