@@ -104,7 +104,7 @@ Then in Settings → Strategy tags, turn it on, enter the folder you cloned, and
 
 `npm run dist` builds an installer for the current OS into `release/` (dmg on macOS, NSIS exe on Windows, AppImage on Linux). The **Installers** GitHub workflow builds all three on every run. Each push to `main` replaces the files on the [nightly pre-release](https://github.com/Quisette/kifuokiba/releases/tag/nightly), and pushing a `v*` tag publishes a release with them attached.
 
-The builds are not code-signed. On macOS, open the app the first time with right-click → Open; on Windows, choose "More info → Run anyway" in SmartScreen.
+The builds carry no developer certificate, so both systems ask before the first start. On macOS, try to open the app once, then go to System Settings → Privacy & Security and press **Open Anyway**. If it says the app "is damaged and can't be opened" (builds up to December 2026 did), the download is fine: move the app to Applications and run `xattr -dr com.apple.quarantine "/Applications/Kifu Study.app"` in Terminal. On Windows, choose "More info → Run anyway" in SmartScreen.
 
 ## Tests
 
