@@ -132,6 +132,7 @@ src/server/     SQLite store, library, analysis queue, USI engine client, cards,
 src/electron/   Electron shell: starts the server and opens a window
 src/renderer/   Vue 3 UI; vendor/shogihome holds the board component
 tools/          build, mock engine, classifier rule converter, self-play generator
+tools/diagrams/ reads positions from the board diagrams of the two sites the opening lines came from
 ```
 
 For the architecture and the roadmap, see [docs/DESIGN.md](docs/DESIGN.md).
