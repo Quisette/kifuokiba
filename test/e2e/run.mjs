@@ -529,7 +529,14 @@ try {
   // Opening lines: browse one, then drill it, which saves it as a study once.
   await page.click(".page-head a:has-text('Opening lines')");
   await page.waitForSelector(".group li");
-  check((await page.$$(".group li")).length === 25, "the opening lines are listed");
+  check((await page.$$(".group li")).length === Object.keys(JSON.parse(readFileSync(new URL("../../src/core/joseki/lines.json", import.meta.url), "utf8"))).length, "the opening lines are listed");
+  await page.fill("input[aria-label='Find an opening']", "相振り");
+  await page.waitForFunction(() => document.querySelectorAll(".panel.group").length === 1);
+  await page.click("a[aria-label='Position 1 of Double ranging rook: Attacking with the opposing rook']");
+  await page.waitForSelector("a:has-text('Back to the openings')");
+  check((await page.textContent(".page")).includes("９五歩"), "a line from later in the game opens at its own position");
+  await page.click("a:has-text('Back to the openings')");
+  await page.waitForSelector(".group li");
   await shot("06l-joseki");
   await page.click("a[aria-label='Browse Against the fourth-file rook: Climbing silver']");
   await page.waitForSelector("a:has-text('Back to the openings')");

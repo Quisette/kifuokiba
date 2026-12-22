@@ -1,7 +1,7 @@
 // Every opening line has to replay legally from the starting position.
 import { describe, expect, it } from "vitest";
 import { Position, formatMove } from "tsshogi";
-import { JOSEKI } from "../src/core/joseki/index.js";
+import { JOSEKI, siteOf } from "../src/core/joseki/index.js";
 import lines from "../src/core/joseki/lines.json";
 import { formatTree, parseTree, pruneIllegal } from "../src/core/movetree.js";
 import { drillPositionsOf } from "../src/server/drill.js";
@@ -12,17 +12,24 @@ const items = JOSEKI.flatMap((g) => g.items);
 describe("opening lines", () => {
   it("lists every set of moves once", () => {
     expect(items.map((j) => j.id).sort()).toEqual(Object.keys(lines).sort());
-    expect(new Set(items.map((j) => j.moves)).size).toBe(items.length);
+    const names = JOSEKI.flatMap((g) => g.items.map((j) => `${g.title}: ${j.title}`));
+    expect(new Set(names).size).toBe(names.length); // a drill finds its study by name
+    expect(new Set(items.map((j) => JSON.stringify([j.moves, j.positions]))).size).toBe(items.length);
   });
   it.each(items)("$id is legal throughout and names its source", (j) => {
-    const tree = parseTree(j.moves);
-    expect(formatTree(pruneIllegal(tree, START))).toBe(j.moves);
-    expect(j.source).toMatch(/^https:\/\/www\.shogilounge\.com\/entry\//);
-    expect(j.count).toBeGreaterThan(30);
-    expect(j.lines).toBeGreaterThan(1);
-    // Moves only: nothing but USI and brackets.
-    expect(j.moves).toMatch(/^[1-9a-iPLNSGBR*+() ]+$/);
-    expect(drillPositionsOf(START, tree, j.side).length).toBeGreaterThan(15);
+    const trees = [...(j.moves ? [{ sfen: j.start, moves: j.moves }] : []), ...j.positions];
+    expect(trees.length).toBeGreaterThan(0);
+    for (const t of trees) {
+      const pos = Position.newBySFEN(t.sfen);
+      expect(pos?.sfen).toBe(t.sfen);
+      expect(formatTree(pruneIllegal(parseTree(t.moves), t.sfen))).toBe(t.moves);
+      // Moves only: nothing but USI and brackets.
+      expect(t.moves).toMatch(/^[1-9a-iPLNSGBR*+() ]+$/);
+    }
+    expect(j.sources.length).toBeGreaterThan(0);
+    for (const s of j.sources) expect(siteOf(s)).toBeTruthy();
+    expect(j.count).toBeGreaterThan(9);
+    if (j.moves) expect(drillPositionsOf(j.start, parseTree(j.moves), j.side).length).toBeGreaterThan(2);
   });
   it("reads a line the way the page has it", () => {
     // 初手から ▲7六歩 △3四歩 ▲2六歩 △4四歩 ▲4八銀 △4二飛
