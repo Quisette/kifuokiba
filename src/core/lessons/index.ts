@@ -6,7 +6,8 @@ import { mates } from "./mates.js";
 import { tesuji } from "./tesuji.js";
 import { castles } from "./castles.js";
 import { openings } from "./openings.js";
+import { judging } from "./judging.js";
 
-export const CHAPTERS: Chapter[] = [pieces, rules, mates, tesuji, castles, openings];
+export const CHAPTERS: Chapter[] = [pieces, rules, mates, tesuji, castles, openings, judging];
 export const LESSONS: Lesson[] = CHAPTERS.flatMap((c) => c.lessons);
 export const findLesson = (id: string): Lesson | undefined => LESSONS.find((l) => l.id === id);

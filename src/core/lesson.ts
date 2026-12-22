@@ -1,6 +1,6 @@
 // Lessons: what a lesson is made of, and how an answer on the board is judged.
 // The content itself is in core/lessons/, one file per chapter, as plain data.
-import { Move, PieceType, Position, Square } from "tsshogi";
+import { Color, Move, PieceType, Position, Square } from "tsshogi";
 import { moveText } from "./notation.js";
 
 /** What a move must do to be right. Everything but `moves` is worked out on the board, so every move that does it counts. */
@@ -11,6 +11,8 @@ export type Goal =
   | { type: "capture"; square: string }
   | { type: "promote" }
   | { type: "drop" }
+  /** The opponent is left without a mate in one. */
+  | { type: "defend" }
   | { type: "any" };
 
 /** Something to read, with a position to look at. */
@@ -70,6 +72,12 @@ export type ChooseStep = {
   choices: Choice[];
   /** How many pieces of each side can go to a square, as the text says; checked by the tests. */
   counts?: { square: string; black: number; white: number };
+  /** What ☗ has won (or lost, below zero) in trades since a full starting position; checked by the tests. */
+  gained?: Record<string, number>;
+  /** How many squares each of these pieces can move to; checked by the tests. */
+  mobility?: Record<string, number>;
+  /** Who could mate in one if it were their move; checked by the tests. */
+  mateNext?: { black: boolean; white: boolean };
 };
 
 export type Step = TextStep | PlayStep | ChooseStep;
@@ -129,6 +137,9 @@ export function meets(sfen: string, usi: string, goal: Goal): boolean {
       return move.promote;
     case "capture":
       return !!move.capturedPieceType && move.to.usi === goal.square;
+    case "defend":
+      pos.doMove(move);
+      return !answers(pos.sfen, { type: "mate" }).length;
     case "check":
     case "mate":
       pos.doMove(move);
@@ -143,6 +154,13 @@ export function answers(sfen: string, goal: Goal): string[] {
   return pos ? legalMoves(pos).map((m) => m.usi).filter((u) => meets(sfen, u, goal)) : [];
 }
 
+/** The same position with that side to move. */
+export function withTurn(sfen: string, color: Color): string {
+  const pos = Position.newBySFEN(sfen)!;
+  pos.setColor(color);
+  return pos.sfen;
+}
+
 /** Why a legal move doesn't do what was asked, from the board alone. */
 export function missText(sfen: string, usi: string, goal: Goal): string {
   if (goal.type === "mate") {
@@ -150,6 +168,11 @@ export function missText(sfen: string, usi: string, goal: Goal): string {
     if (!pos?.checked) return "That isn't check, so it can't be mate.";
     const out = legalMoves(pos)[0];
     return out ? `Check, but not mate: the answer is ${moveText(pos.sfen, out.usi)}.` : "";
+  }
+  if (goal.type === "defend") {
+    const next = afterMove(sfen, usi);
+    const mate = next && answers(next.sfen, { type: "mate" })[0];
+    return mate ? `Now ${moveText(next.sfen, mate)} is mate.` : "";
   }
   if (goal.type === "check") return "The king isn't attacked after that move.";
   if (goal.type === "promote") return "A legal move, but nothing promoted.";

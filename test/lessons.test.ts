@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { Color, PieceType, Position, Square } from "tsshogi";
 import { CHAPTERS, LESSONS } from "../src/core/lessons/index.js";
-import { IllegalReason, PlayStep, afterMove, answers, legalMoves, meets, missText } from "../src/core/lesson.js";
+import { IllegalReason, PlayStep, afterMove, answers, legalMoves, meets, missText, withTurn } from "../src/core/lesson.js";
 import { endsInMate } from "../src/core/threat.js";
 import { setupProblems } from "../src/core/setup.js";
 import { moveText } from "../src/core/notation.js";
@@ -83,6 +83,26 @@ for (const c of CHAPTERS) {
               const reach = (c: Color) => Square.all.filter((q) => at(s.sfen).board.at(q)?.color === c && reaches(at(s.sfen), q, Square.newByUSI(s.counts!.square)!)).length;
               expect({ black: reach(Color.BLACK), white: reach(Color.WHITE) }).toEqual({ black: s.counts.black, white: s.counts.white });
             }
+            if (s.gained) {
+              const p = at(s.sfen);
+              const start = at("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1");
+              const has = (q: Position, c: Color, type: PieceType) => q.board.listNonEmptySquares().filter((x) => q.board.at(x)!.color === c && q.board.at(x)!.unpromoted().type === type).length + q.hand(c).count(type);
+              const gained: Record<string, number> = {};
+              for (const [letter, type] of Object.entries({ P: PieceType.PAWN, L: PieceType.LANCE, N: PieceType.KNIGHT, S: PieceType.SILVER, G: PieceType.GOLD, B: PieceType.BISHOP, R: PieceType.ROOK })) {
+                const n = has(p, Color.BLACK, type) - has(start, Color.BLACK, type);
+                expect(has(p, Color.WHITE, type) - has(start, Color.WHITE, type) + n, "a full set of pieces").toBe(0);
+                if (n) gained[letter] = n;
+              }
+              expect(gained).toEqual(s.gained);
+            }
+            for (const [from, n] of Object.entries(s.mobility ?? {})) {
+              const own = withTurn(s.sfen, at(s.sfen).board.at(Square.newByUSI(from)!)!.color);
+              expect(new Set(usis(own).filter((u) => u.startsWith(from)).map((u) => u.slice(2, 4))).size, from).toBe(n);
+            }
+            if (s.mateNext) {
+              const mates = (c: Color) => answers(withTurn(s.sfen, c), { type: "mate" }).length > 0;
+              expect({ black: mates(Color.BLACK), white: mates(Color.WHITE) }).toEqual(s.mateNext);
+            }
             for (const x of s.choices) {
               expect(x.text ?? x.usi).toBeTruthy();
               if (x.usi) expect(broken(s.sfen, x.usi), x.usi).toBe(x.illegal ?? null);
@@ -107,6 +127,10 @@ function checkPlay(s: PlayStep) {
     expect(right.length, "a turn needs an answer").toBeGreaterThan(0);
     if (t.goal.type === "moves") expect(right).toEqual(t.goal.usis);
     const legal = usis(sfen);
+    if (t.goal.type === "defend") {
+      const p = at(sfen);
+      expect(answers(withTurn(sfen, p.color === Color.BLACK ? Color.WHITE : Color.BLACK), { type: "mate" }).length, "there is a mate to stop").toBeGreaterThan(0);
+    }
     expect(legal.length > right.length || t.goal.type === "any", "something to get wrong").toBe(true);
     for (const u of right) {
       const p = at(sfen);
@@ -143,6 +167,12 @@ describe("judging an answer", () => {
     expect(meets(HEAD, "G*4b", { type: "mate" })).toBe(false);
     expect(missText(HEAD, "G*4b", { type: "mate" })).toMatch(/Check, but not mate: the answer is ☖/);
     expect(missText(HEAD, "G*9e", { type: "mate" })).toMatch(/isn't check/);
+  });
+  it("knows when a mate threat has been met", () => {
+    const THREAT = "4k4/9/9/9/9/9/4p4/9/4K4 b g 1";
+    expect(meets(THREAT, "5i4h", { type: "defend" })).toBe(true);
+    expect(meets("4k4/7r1/9/9/9/9/4p4/1B7/4K4 b g 1", "8h2b+", { type: "defend" })).toBe(false);
+    expect(missText("4k4/7r1/9/9/9/9/4p4/1B7/4K4 b g 1", "8h2b+", { type: "defend" })).toMatch(/☖５八金.* is mate/);
   });
   it("never accepts an illegal move", () => {
     expect(meets("7nk/9/7G1/9/9/9/9/9/4K4 b P 1", "P*1b", { type: "mate" })).toBe(false);
