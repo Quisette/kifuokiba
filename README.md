@@ -88,7 +88,7 @@ The library is also backed up once a day to a `backups` folder next to it; the n
 
 The installed app opens .kif, .kifu, .ki2, .csa and .jkf files: double-click one (or use "Open with") and it is imported and shown.
 
-On first launch, open Settings, enter your player names, and set the path to a USI engine.
+On first launch, open Settings, enter your player names, and choose a USI engine. In the desktop app, "Choose…" opens the system's file dialog for each path; in a browser (`npm run serve`), type the full path, since browsers don't tell a page where a file is.
 
 ## bioshogi
 

@@ -51,6 +51,7 @@
           <textarea v-model="folders" rows="3" placeholder="/Users/q/Documents/ShogiGUI/kifu&#10;C:\Users\q\Documents\将棋ウォーズ"></textarea>
         </label>
         <div class="row">
+          <button v-if="canPick" type="button" class="btn" @click="addFolders"><Icon name="folder_open" />{{ $t("settings.addFolders") }}</button>
           <button type="button" class="btn" :disabled="!folders.trim() || scanning" @click="scan">{{ scanning ? $t("settings.scanning") : $t("settings.saveAndScanNow") }}</button>
           <span v-if="scanResult" class="small">{{ scanResult }}</span>
         </div>
@@ -59,10 +60,7 @@
 
       <section class="panel box">
         <h3>{{ $t("common.engine") }}</h3>
-        <label class="field">
-          {{ $t("settings.usiEngineExecutableFullPath") }}
-          <input v-model="s.engine.path" placeholder="/Applications/YaneuraOu/YaneuraOu_NNUE-normal-clang++-apple-m1" />
-        </label>
+        <PathField v-model="s.engine.path" :label="$t('settings.usiEngineExecutableFullPath')" kind="engine" placeholder="/Applications/YaneuraOu/YaneuraOu_NNUE-normal-clang++-apple-m1" />
         <div class="row">
           <button type="button" class="btn" :disabled="!s.engine.path || testing" @click="test">{{ testing ? $t("settings.testing") : $t("settings.testEngine") }}</button>
           <span v-if="testResult" :style="{ color: testResult.ok ? 'var(--good)' : 'var(--bad)' }">
@@ -96,10 +94,7 @@
             </span>
           </button>
         </details>
-        <label class="field">
-          {{ $t("settings.openingBookYaneuraouDbOptional") }}
-          <input v-model="s.bookPath" placeholder="/path/to/user_book1.db" />
-        </label>
+        <PathField v-model="s.bookPath" :label="$t('settings.openingBookYaneuraouDbOptional')" kind="book" placeholder="/path/to/user_book1.db" />
         <div class="row">
           <button type="button" class="btn" :disabled="!s.bookPath || testingBook" @click="testBook">{{ testingBook ? $t("settings.reading") : $t("settings.testBook") }}</button>
           <span v-if="bookTest" role="status" :style="{ color: bookTest.ok ? 'var(--good)' : 'var(--bad)' }">
@@ -122,10 +117,7 @@
       <section class="panel box">
         <h3>{{ $t("settings.secondEngine") }}</h3>
         <div class="muted small">{{ $t("settings.optionalASecondUsiEngine") }}</div>
-        <label class="field">
-          {{ $t("settings.usiEngineExecutableFullPath") }}
-          <input v-model="s.engine2.path" placeholder="/path/to/another/engine" />
-        </label>
+        <PathField v-model="s.engine2.path" :label="$t('settings.usiEngineExecutableFullPath')" kind="engine" placeholder="/path/to/another/engine" />
         <div class="row">
           <button type="button" class="btn" :disabled="!s.engine2.path || testing2" @click="test2">{{ testing2 ? $t("settings.testing") : $t("settings.testEngine") }}</button>
           <span v-if="testResult2" :style="{ color: testResult2.ok ? 'var(--good)' : 'var(--bad)' }">
@@ -148,14 +140,8 @@
           {{ $t("settings.optional") }} <a href="https://github.com/akicho8/bioshogi" target="_blank" rel="noreferrer">bioshogi</a> {{ $t("settings.recognisesOver500AndAnd") }}
         </div>
         <label class="check"><input v-model="s.bioshogi.enabled" type="checkbox" /> {{ $t("settings.tagMyGamesWithBioshogi") }}</label>
-        <label class="field">
-          {{ $t("settings.bioshogiFolderEmptyIfInstalled") }}
-          <input v-model="s.bioshogi.path" placeholder="/path/to/bioshogi" />
-        </label>
-        <label class="field">
-          Ruby
-          <input v-model="s.bioshogi.ruby" placeholder="ruby" />
-        </label>
+        <PathField v-model="s.bioshogi.path" :label="$t('settings.bioshogiFolderEmptyIfInstalled')" kind="bioshogi" placeholder="/path/to/bioshogi" />
+        <PathField v-model="s.bioshogi.ruby" label="Ruby" kind="ruby" placeholder="ruby" />
         <div class="row">
           <button type="button" class="btn" :disabled="testingTags" @click="testTags">{{ testingTags ? $t("settings.testing") : $t("settings.testBioshogi") }}</button>
           <button v-if="tagger?.enabled" type="button" class="btn" :disabled="tagger.running" @click="retag">{{ $t("settings.tagEveryGameAgain") }}</button>
@@ -273,8 +259,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api, live, Settings, toast } from "../api";
+import Icon from "../components/Icon.vue";
 import LangPicker from "../components/LangPicker.vue";
 import PageHead from "../components/PageHead.vue";
+import PathField from "../components/PathField.vue";
+import { askCanPick, canPick, pick } from "../pick";
 import { theme } from "../theme";
 import { htmlLang, t, term } from "../lang";
 
@@ -342,6 +331,11 @@ async function save() {
   void loadTagger();
 }
 const folders = ref("");
+async function addFolders() {
+  const lines = folders.value.split("\n").map((x) => x.trim()).filter(Boolean);
+  const chosen = await pick("watch", lines.at(-1));
+  if (chosen.length) folders.value = [...new Set([...lines, ...chosen])].join("\n");
+}
 const scanning = ref(false);
 const scanResult = ref("");
 async function scan() {
@@ -405,6 +399,7 @@ async function loadTagger() {
   if (tagger.value?.running) taggerTimer = setTimeout(loadTagger, 700);
 }
 onMounted(loadTagger);
+if (!remote) void askCanPick();
 onUnmounted(() => clearTimeout(taggerTimer));
 async function testTags() {
   testingTags.value = true;

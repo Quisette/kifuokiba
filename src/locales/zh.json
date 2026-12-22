@@ -992,7 +992,10 @@
     "notFound": "。找不到：{missing}",
     "failed": "，{errors} 個失敗",
     "couldNotRestoreThatFile": "無法還原這個檔案",
-    "restoredGamesNewCardsWith": "已還原 {games} 局（新增 {added}）、{cards} 張卡片和 {reviews} 次復習、{pages} 頁筆記"
+    "restoredGamesNewCardsWith": "已還原 {games} 局（新增 {added}）、{cards} 張卡片和 {reviews} 次復習、{pages} 頁筆記",
+    "choose": "選擇…",
+    "chooseFor": "選擇：{label}",
+    "addFolders": "加入資料夾…"
   },
   "shogiBoard": {
     "shogiBoard": "將棋盤",
@@ -1215,5 +1218,15 @@
     "theBestMoveWasA": "最佳手{text}是両取り，同時攻擊{listTargets}。",
     "theBestMoveTookFor": "最佳手{text}可以白吃{pieceText}。",
     "theBestMoveWasCheck": "最佳手{text}是將軍。"
+  },
+  "pick": {
+    "engine": "選擇引擎執行檔",
+    "book": "選擇定跡書",
+    "ruby": "選擇 Ruby 執行檔",
+    "bioshogi": "選擇 bioshogi 資料夾",
+    "watch": "選擇要監看的資料夾",
+    "bookFiles": "定跡書",
+    "allFiles": "所有檔案",
+    "programs": "程式"
   }
 }

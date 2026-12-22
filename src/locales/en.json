@@ -992,7 +992,10 @@
     "notFound": ". Not found: {missing}",
     "failed": ", {errors} failed",
     "couldNotRestoreThatFile": "Could not restore that file",
-    "restoredGamesNewCardsWith": "Restored {games} games ({added} new), {cards} cards with {reviews} reviews, {pages} pages"
+    "restoredGamesNewCardsWith": "Restored {games} games ({added} new), {cards} cards with {reviews} reviews, {pages} pages",
+    "choose": "Choose…",
+    "chooseFor": "Choose: {label}",
+    "addFolders": "Add folders…"
   },
   "shogiBoard": {
     "shogiBoard": "将棋盤 Shogi board",
@@ -1215,5 +1218,15 @@
     "theBestMoveWasA": "The best move {text} was a fork (両取り) of {listTargets}.",
     "theBestMoveTookFor": "The best move {text} took {pieceText} for nothing.",
     "theBestMoveWasCheck": "The best move {text} was check."
+  },
+  "pick": {
+    "engine": "Choose the engine",
+    "book": "Choose the opening book",
+    "ruby": "Choose the Ruby executable",
+    "bioshogi": "Choose the bioshogi folder",
+    "watch": "Choose folders to watch",
+    "bookFiles": "Opening book",
+    "allFiles": "All files",
+    "programs": "Programs"
   }
 }

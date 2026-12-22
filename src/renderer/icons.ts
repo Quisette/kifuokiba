@@ -31,8 +31,9 @@ import undo from "@material-symbols/svg-400/rounded/undo.svg?raw";
 import edit_note from "@material-symbols/svg-400/rounded/edit_note.svg?raw";
 import warning from "@material-symbols/svg-400/rounded/warning.svg?raw";
 import save from "@material-symbols/svg-400/rounded/save.svg?raw";
+import folder_open from "@material-symbols/svg-400/rounded/folder_open.svg?raw";
 
-const raw = { today, library_books, account_tree, bar_chart, style, extension, route, balance, psychology, school, grid_on, auto_stories, settings, menu, keyboard, menu_book, first_page, last_page, chevron_left, chevron_right, stop, close, edit, check, arrow_forward, search, add, visibility, undo, edit_note, warning, save };
+const raw = { today, library_books, account_tree, bar_chart, style, extension, route, balance, psychology, school, grid_on, auto_stories, settings, menu, keyboard, menu_book, first_page, last_page, chevron_left, chevron_right, stop, close, edit, check, arrow_forward, search, add, visibility, undo, edit_note, warning, save, folder_open };
 export type IconName = keyof typeof raw;
 /** The path of each icon, in a 960 square. */
 export const ICONS = Object.fromEntries(Object.entries(raw).map(([k, svg]) => [k, /\sd="([^"]+)"/.exec(svg)![1]])) as Record<IconName, string>;

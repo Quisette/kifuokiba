@@ -30,7 +30,7 @@ Non-goals: playing online, being a full kifu editor like ShogiHome or KifuForWin
 - **`src/core`** is pure TypeScript with no I/O, so unit tests run without the server: record import/export (tsshogi), grading thresholds (from ShogiHome), the 戦型/castle/tactic classifier (generated from HiraganaSuisho and sylwi-kifu-vue rules by `tools/convert-classifier-rules.py`), SM-2, FSRS and the SVG diagram.
 - **`src/server`** owns the database and the engine. `app.ts` is a small router (`route(method, path, handler)`) over `node:http`. Handlers return JSON, and `HttpError` sets the status. Live updates (analysis progress, library changes) go out over one SSE stream, `/api/events`.
 - **`src/renderer`** is a Vue 3 single-page app with a hash router (`router.ts`: `#/name/param?query`). Each screen is one file in `views/`. `api.ts` holds the fetch wrapper, shared types and the reactive `live` store fed by SSE. The board is ShogiHome's `BoardView`, vendored under `vendor/shogihome` and wrapped by `components/ShogiBoard.vue`, which takes an SFEN, arrows and a last move and emits USI moves.
-- **`src/electron`** only starts the server and opens a window. The same build also runs in a browser with `npm run serve`.
+- **`src/electron`** only starts the server, opens a window, and gives the server the system's file dialog (`pickPaths`), which Settings reaches through `POST /api/pick`. Without it, and from a phone, paths are typed. The same build also runs in a browser with `npm run serve`.
 
 ### Data model
 

@@ -992,7 +992,10 @@
     "notFound": "。見つからないフォルダー：{missing}",
     "failed": "、失敗{errors}件",
     "couldNotRestoreThatFile": "そのファイルは復元できませんでした",
-    "restoredGamesNewCardsWith": "対局{games}局（新規{added}）、カード{cards}枚と復習{reviews}回、ノート{pages}ページを復元しました"
+    "restoredGamesNewCardsWith": "対局{games}局（新規{added}）、カード{cards}枚と復習{reviews}回、ノート{pages}ページを復元しました",
+    "choose": "選ぶ…",
+    "chooseFor": "{label}を選ぶ",
+    "addFolders": "フォルダーを追加…"
   },
   "shogiBoard": {
     "shogiBoard": "将棋盤",
@@ -1215,5 +1218,15 @@
     "theBestMoveWasA": "最善手の{text}は、{listTargets}の両取りでした。",
     "theBestMoveTookFor": "最善手の{text}なら、{pieceText}をただで取れました。",
     "theBestMoveWasCheck": "最善手の{text}は王手でした。"
+  },
+  "pick": {
+    "engine": "エンジンの実行ファイルを選ぶ",
+    "book": "定跡書を選ぶ",
+    "ruby": "Rubyの実行ファイルを選ぶ",
+    "bioshogi": "bioshogiのフォルダーを選ぶ",
+    "watch": "監視するフォルダーを選ぶ",
+    "bookFiles": "定跡書",
+    "allFiles": "すべてのファイル",
+    "programs": "プログラム"
   }
 }

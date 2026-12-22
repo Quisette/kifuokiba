@@ -45,6 +45,7 @@ import { FetchBytes, GithubTsume, parseRepo } from "./fetchers/github-tsume.js";
 import { decodeText } from "../core/encode.js";
 import { parseTree, treeFromJson } from "../core/movetree.js";
 import { splitRecords } from "../core/split.js";
+import { isPick, type PickKind } from "../core/pick.js";
 import { passedPosition } from "../core/threat.js";
 import type { FetchLike } from "./fetchers/lishogi.js";
 import { moveText, pvText } from "../core/notation.js";
@@ -63,6 +64,8 @@ export type AppOptions = {
   autoBackup?: boolean;
   /** Interface for phone access (default all, 0.0.0.0); tests use 127.0.0.1. */
   lanHost?: string;
+  /** Opens the system's file dialog; only the desktop app has one. */
+  pickPaths?: (kind: PickKind, current: string) => Promise<string[]>;
 };
 
 type Handler = (req: http.IncomingMessage, url: URL, params: string[], body: unknown) => Promise<unknown> | unknown;
@@ -707,6 +710,14 @@ export function createApp(opts: AppOptions) {
     return lan.configure({ ...(b.enabled !== undefined ? { enabled: !!b.enabled } : {}), ...(port !== undefined ? { port } : {}) });
   });
   route("POST", "/api/lan/token", () => lan.rotateToken());
+  // Not allowed from a phone (see lan.ts): the dialog opens on this computer.
+  route("GET", "/api/pick", () => ({ available: !!opts.pickPaths }));
+  route("POST", "/api/pick", async (_r, _u, _p, body) => {
+    const b = body as { kind?: unknown; current?: unknown };
+    if (!isPick(b.kind)) throw new HttpError(400, "bad kind");
+    if (!opts.pickPaths) throw new HttpError(404, "no file dialog here");
+    return { paths: await opts.pickPaths(b.kind, typeof b.current === "string" ? b.current : "") };
+  });
   route("POST", "/api/engine/test", async (_r, _u, _p, body) => {
     const b = body as { path: string };
     const e = new UsiEngine(b.path);

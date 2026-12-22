@@ -795,6 +795,20 @@ try {
 
   await page.goto(base + "/#/settings");
   await page.waitForSelector("form");
+  // Served to a browser there is no file dialog, so no button; with one, the chosen path fills the field.
+  await page.waitForTimeout(300);
+  check((await page.locator("button:has-text('Choose…')").count()) === 0, "without a file dialog, paths are typed");
+  await page.route("**/api/pick", (r) => r.fulfill({ json: r.request().method() === "GET" ? { available: true } : { paths: { engine: ["/opt/engines/new"], watch: ["/kifu/a", "/kifu/b"] }[r.request().postDataJSON().kind] ?? [] } }));
+  await page.reload();
+  await page.click("button[aria-label='Choose: USI engine executable (full path)'] >> nth=1");
+  await page.waitForFunction(() => [...document.querySelectorAll(".path-field input")].some((i) => i.value === "/opt/engines/new"));
+  await page.click("button:has-text('Add folders…')");
+  await page.waitForFunction(() => [...document.querySelectorAll("textarea")].some((i) => i.value.endsWith("/kifu/a\n/kifu/b")));
+  await page.locator("button[aria-label^='Choose: Opening book']").click();
+  check((await page.inputValue("input[placeholder='/path/to/user_book1.db']")) !== "", "closing the file dialog keeps the path");
+  await shot("08-settings-choose");
+  await page.unroute("**/api/pick");
+  await page.reload();
   await page.click("text=Test book");
   await page.waitForSelector("text=/OK: \\d+ positions/");
   check(true, "Settings says what the opening book holds");
