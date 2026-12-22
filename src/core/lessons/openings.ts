@@ -141,7 +141,7 @@ export const openings: Chapter = {
           done: "You gave a silver for a gold and a pawn, and your rook has broken into the camp and attacks the bishop. This is the counting lesson at work.",
         },
       ],
-      related: [{ label: "Try it from the start against the engine", href: "#/practice?sfen=lnsgkgsnl%2F1r5b1%2Fppppppppp%2F9%2F9%2F9%2FPPPPPPPPP%2F1B5R1%2FLNSGKGSNL%20b%20-%201&back=learn" }],
+      related: [{ label: "Opening lines to browse and drill (定跡)", href: "#/joseki" }, { label: "Try it from the start against the engine", href: "#/practice?sfen=lnsgkgsnl%2F1r5b1%2Fppppppppp%2F9%2F9%2F9%2FPPPPPPPPP%2F1B5R1%2FLNSGKGSNL%20b%20-%201&back=learn" }],
       reading: [{ label: "将棋大図書館: 相掛かり棒銀の定跡 (climbing silver from the double wing, in Japanese)", href: "https://www.shogilounge.com/entry/2018/01/19/164024" }],
     },
     {
@@ -180,7 +180,7 @@ export const openings: Chapter = {
           done: "From here you build the Mino castle as in its lesson. Later the pawn on 6六 can advance: that opens the bishop's diagonal, with the rook pushing from behind.",
         },
       ],
-      related: [{ label: "Try it from the start against the engine", href: "#/practice?sfen=lnsgkgsnl%2F1r5b1%2Fppppppppp%2F9%2F9%2F9%2FPPPPPPPPP%2F1B5R1%2FLNSGKGSNL%20b%20-%201&back=learn" }],
+      related: [{ label: "Opening lines to browse and drill (定跡)", href: "#/joseki" }, { label: "Try it from the start against the engine", href: "#/practice?sfen=lnsgkgsnl%2F1r5b1%2Fppppppppp%2F9%2F9%2F9%2FPPPPPPPPP%2F1B5R1%2FLNSGKGSNL%20b%20-%201&back=learn" }],
       reading: [
         { label: "将棋大図書館: ノーマル四間飛車の定跡まとめ (fourth-file rook overview, in Japanese)", href: "https://www.shogilounge.com/entry/2017/12/26/164639" },
         { label: "将棋大図書館: 四間飛車対棒銀の定跡 (against climbing silver, in Japanese)", href: "https://www.shogilounge.com/entry/2018/01/01/145444" },

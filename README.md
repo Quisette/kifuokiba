@@ -8,6 +8,7 @@ Everything stays on your machine, in one SQLite file.
 
 - **Today.** Opens on a position to solve: your next due card on a live board, and playing a move answers it. Beside it are the day's to-do list (due cards, losses not looked back at, mates you missed, weak opening positions), your last twenty results as ○ and ●, and what stands out in your stats. Below are recent games with their eval curves.
 - **Learn (入門).** A course for people new to shogi, in chapters: how the pieces move, the rules, basic mates, tactics, castles and first openings, how to read a game record, how to weigh up a position, and how to take castles apart. Each lesson alternates a few lines of text with something to do on the board. A wrong move gets the reason, there are hints, and every move that does the job counts. Your place in each lesson is kept, and it is part of the backup.
+- **Opening lines (定跡).** 25 openings with their variations, to browse on the study board or drill from memory: attacks on the fourth-file rook, third-file, central and opposing rooks, bishop exchange and double wing attack. The moves were read from [将棋大図書館](https://www.shogilounge.com/), whose pages explain the ideas (in Japanese); each opening links to its page. Only the moves are here, and no engine has checked them.
 - **Library.** Import KIF, KIFU, KI2, CSA, JKF, SFEN or USI by drag-drop, file picker or paste; Ctrl/⌘+V on any page imports a copied kifu and opens it. Several games pasted at once, or in one file (KIF/KI2 one after another, CSA separated by `/`, one SFEN/USI per line), are imported one by one. Shift_JIS and UTF-8 are detected automatically, and duplicates are skipped.
   - **Lishogi:** set your username in Settings and press "Fetch from Lishogi". Later fetches only ask for new games.
   - **Watched folders:** kifu saved by ShogiGUI, Kifu for Windows or a Wars downloader into a watched folder are imported while the app runs.
@@ -123,6 +124,7 @@ The mock engine only counts material and looks one capture ahead. It proves the 
 
 ```
 src/core/lessons/  the course: chapters of lessons as plain data, every position and answer proved by test/lessons.test.ts
+src/core/joseki/   opening lines: moves only, with the page each came from; test/joseki.test.ts replays them all
 src/core/       record import/export, notation, move trees, summaries, grading, SM-2/FSRS, classifier (shared, no I/O)
 src/server/     SQLite store, library, analysis queue, USI engine client, cards, stats, HTTP API
 src/electron/   Electron shell: starts the server and opens a window

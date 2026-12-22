@@ -13,7 +13,7 @@
         <input id="new-study-title" v-model="newTitle" placeholder="Title, e.g. 角換わり ▲4五桂" />
         <button type="submit" class="btn primary">Save study</button>
       </form>
-      <a v-if="backHref" class="btn" :href="backHref">Back to the game</a>
+      <a v-if="backHref" class="btn" :href="backHref">{{ backHref === "#/joseki" ? "Back to the openings" : "Back to the game" }}</a>
     </PageHead>
 
     <form class="setup" @submit.prevent="loadInput">

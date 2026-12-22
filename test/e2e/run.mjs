@@ -512,8 +512,26 @@ try {
   await page.waitForSelector(".chapter .res.win");
   check((await page.textContent(".page-head")).includes("Go on: Mate in three") && (await page.textContent(".sub")).startsWith("1 of"), "the course shows what's done and where to go on");
   await shot("06k-learn");
+  // Opening lines: browse one, then drill it, which saves it as a study once.
+  await page.click(".page-head a:has-text('Opening lines')");
+  await page.waitForSelector(".group li");
+  check((await page.$$(".group li")).length === 25, "the opening lines are listed");
+  await shot("06l-joseki");
+  await page.click("a[aria-label='Browse Against the fourth-file rook: Climbing silver']");
+  await page.waitForSelector("a:has-text('Back to the openings')");
+  check((await page.textContent(".page")).includes("４二飛"), "an opening opens on the study board with its moves");
+  await page.click("a:has-text('Back to the openings')");
+  for (let i = 0; i < 2; i++) {
+    await page.waitForSelector(".group li button:not([disabled])");
+    await page.click("button[aria-label='Drill Against the fourth-file rook: Climbing silver']");
+    await page.waitForSelector(".board.operation", { state: "attached" });
+    if (!i) await page.goto(base + "/#/joseki");
+  }
+  const josekiStudies = (await api("GET", "/api/studies")).filter((s) => s.title.startsWith("Against the fourth-file rook: Climbing silver"));
+  check(josekiStudies.length === 1, "drilling an opening twice keeps one study");
+  await api("DELETE", `/api/studies/${josekiStudies[0].id}`);
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const [hash, ready, name] of [["/#/learn", ".chapter li a", "09c-phone-learn"], ["/#/lesson/mate-in-three", ".steps", "09d-phone-lesson"]]) {
+  for (const [hash, ready, name] of [["/#/learn", ".chapter li a", "09c-phone-learn"], ["/#/joseki", ".group li", "09e-phone-joseki"], ["/#/lesson/mate-in-three", ".steps", "09d-phone-lesson"]]) {
     await page.goto(base + hash);
     await page.waitForSelector(ready);
     await page.waitForTimeout(400);
@@ -760,6 +778,7 @@ try {
     ["/#/library", "table.grid tbody tr", "10-light-library"],
     ["/#/settings", "form", "10-light-settings"],
     ["/#/learn", ".chapter li a", "10-light-learn"],
+    ["/#/joseki", ".group li", "10-light-joseki"],
     ["/#/lesson/mate-in-three", ".steps", "10-light-lesson"],
   ]) {
     await page.goto(base + hash);

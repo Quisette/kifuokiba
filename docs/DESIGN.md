@@ -285,6 +285,13 @@ The rest of the app starts from games you have played. This is for the time befo
 - **Own words, own positions.** Lessons link to other sites for more, but no text, diagram or problem is taken from them unless its licence allows it.
 - **Tests prove the content.** For every lesson: positions pass `core/setup.ts`, accepted moves are legal, replies are legal, "mated" positions are mated, mate goals have an answer, three-move mates have exactly one first move that forces mate against every defence, moves called illegal are illegal for the reason given and the others are legal, forks attack what they claim to, and quoted notation matches the move. A claim the board can't prove is left out or worded as advice.
 
+### Opening lines (定跡)
+
+- **What.** `core/joseki/lines.json` maps an opening to its source page and a move tree in the text form of `core/movetree.ts`. Names and grouping are in `core/joseki/index.ts`. No text, diagram or verdict from the source is stored: the site keeps its copyright and allows quoting with the source named, so only the moves are used and every opening links to its page.
+- **How the moves were read.** The pages write moves in running text and jump between branches by diagram. Each run of moves was replayed from the position before it, and the result compared square by square with the page's next diagram. Where a diagram was up to three moves further on, those moves were worked out from the squares that differ, and used only if they lead to a single position. Runs that start from a diagram that couldn't be reached from the starting position were left out: 373 of 437 runs made it. The script was a one-off and isn't in the repo.
+- **UI.** `#/joseki`, reached from Learn. "Browse" opens the tree on the study board. "Drill" saves it as a study (once, found again by title) and opens the study drill, so there is no second drill to maintain and the user can edit the lines.
+- **Tests.** Every line replays legally, holds nothing but moves, and has positions to drill.
+
 ### Tech debt
 
 - ✅ `views/Game.vue`: the engine panel (`components/EnginePanel.vue`) and the second opinion (`components/SecondOpinion.vue`) are components now, and the file is down to ~850 lines. The move list and the variation handling could follow.

@@ -4,6 +4,7 @@
       <template #sub>
         <template v-if="progress">{{ finished ? `${finished} of ${LESSONS.length} lessons done.` : "From how the pieces move to your first openings. No experience needed." }}</template>
       </template>
+      <a class="btn" href="#/joseki">Opening lines <span lang="ja">定跡</span></a>
       <a v-if="progress && next" class="btn primary" :href="`#/lesson/${next.id}`">{{ progress.size ? `Go on: ${next.title}` : "Start with the first lesson" }}</a>
     </PageHead>
     <div v-if="error" class="empty">{{ error }}</div>
