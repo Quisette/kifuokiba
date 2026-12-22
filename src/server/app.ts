@@ -37,6 +37,7 @@ import { insightsFromStats } from "./insights.js";
 import { checkGuess, GuessError } from "./guess.js";
 import { LanServer } from "./lan.js";
 import { Tsume } from "./tsume.js";
+import { FetchBytes, GithubTsume, parseRepo } from "./fetchers/github-tsume.js";
 import { decodeText } from "../core/encode.js";
 import { parseTree, treeFromJson } from "../core/movetree.js";
 import { splitRecords } from "../core/split.js";
@@ -52,6 +53,7 @@ export type AppOptions = {
   host?: string;
   /** Network access for account sync; tests pass a stub. */
   fetchImpl?: FetchLike;
+  fetchBytes?: FetchBytes;
   lishogiBase?: string;
   /** Daily backups next to the database (default on). */
   autoBackup?: boolean;
@@ -110,6 +112,7 @@ export function createApp(opts: AppOptions) {
   const analysis = new AnalysisQueue(lib);
   const cards = new Cards(lib, analysis);
   const tsume = new Tsume(lib);
+  const githubTsume = new GithubTsume(tsume, opts.fetchBytes);
   const secondOpinion = new SecondOpinion(lib);
   const tagger = new Tagger(lib);
   const pages = new Pages(db);
@@ -638,6 +641,12 @@ export function createApp(opts: AppOptions) {
     const text = b.base64 ? decodeText(new Uint8Array(Buffer.from(b.base64, "base64"))) : (b.text ?? "");
     return tsume.import(text, b.collection ?? "", b.fileName ?? "");
   });
+  route("GET", "/api/tsume/github", () => githubTsume.status());
+  route("POST", "/api/tsume/github", (_r, _u, _p, body) => {
+    const repo = parseRepo((body as { repo?: string }).repo ?? "");
+    if (!repo) throw new HttpError(400, "Enter a GitHub repository as owner/name or its address.");
+    return githubTsume.start(repo);
+  });
   route("POST", "/api/tsume/:id/result", (_r, _u, p, body) => tsume.record(id(p), !!(body as { solved: boolean }).solved) ?? Promise.reject(new HttpError(404, "no such problem")));
   route("DELETE", "/api/tsume", (_r, url) => tsume.deleteCollection(url.searchParams.get("collection") ?? ""));
 
@@ -831,6 +840,7 @@ export function createApp(opts: AppOptions) {
       await analysis.shutdown();
       await secondOpinion.shutdown();
       tagger.shutdown();
+      githubTsume.stop();
       await lan.stop();
       await new Promise<void>((r) => server.close(() => r()));
       db.close();

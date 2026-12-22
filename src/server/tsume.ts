@@ -3,7 +3,7 @@
 // main line), SFEN lines with optional answer moves in USI ("<sfen> moves 2c2b+ …"),
 // or JSON / NDJSON objects with an sfen and an answer. The NDJSON and SFEN forms
 // cover what shogimap-crawler produces.
-import { Move, Position, RecordMetadataKey } from "tsshogi";
+import { ImmutableRecord, Move, Position, RecordMetadataKey } from "tsshogi";
 import { importRecordFromText } from "../core/recordFile.js";
 import { Library } from "./library.js";
 import { moveText } from "../core/notation.js";
@@ -49,7 +49,27 @@ function fromObject(o: Record<string, unknown>, n: number): TsumeProblem | null 
   return { sfen, answer: legalLine(sfen, usis) ?? [], title };
 }
 
-export function parseTsume(text: string, fileName = ""): { problems: TsumeProblem[]; skipped: number } {
+/**
+ * The solution in a tsume kifu: its main line, or, when the mate length is known
+ * and the main line isn't that long, the first variation that is. People often
+ * record a quick mate as the main line and the longest defence as a variation.
+ */
+function solutionLine(r: ImmutableRecord, mateLen: number): string[] {
+  const main: string[] = [];
+  for (const node of r.moves) if (node.move instanceof Move) main.push(node.move.usi);
+  if (!mateLen || main.length === mateLen) return main;
+  let found: string[] | null = null;
+  const line: string[] = [];
+  r.forEach((node) => {
+    if (found || !(node.move instanceof Move)) return;
+    line.length = node.ply - 1;
+    line.push(node.move.usi);
+    if (line.length === mateLen && !(node.next?.move instanceof Move)) found = [...line];
+  });
+  return found ?? main;
+}
+
+export function parseTsume(text: string, fileName = "", mateLen = 0): { problems: TsumeProblem[]; skipped: number } {
   const body = text.replace(/^﻿/, "").trim();
   const base = fileName.replace(/\.[^.]+$/, "");
   const problems: TsumeProblem[] = [];
@@ -92,8 +112,7 @@ export function parseTsume(text: string, fileName = ""): { problems: TsumeProble
   // A kifu file: the start position and its main line as the answer.
   const r = importRecordFromText(body);
   if (r instanceof Error) return { problems, skipped: 1 };
-  const answer: string[] = [];
-  for (const node of r.moves) if (node.move instanceof Move) answer.push(node.move.usi);
+  const answer = solutionLine(r, mateLen);
   const title = r.metadata.getStandardMetadata(RecordMetadataKey.TITLE) || base || "Problem";
   problems.push({ sfen: r.initialPosition.sfen, answer, title });
   return { problems, skipped };
@@ -104,30 +123,39 @@ export class Tsume {
 
   import(text: string, collection: string, fileName = "") {
     const { problems, skipped } = parseTsume(text, fileName);
-    const name = collection.trim() || fileName.replace(/\.[^.]+$/, "") || "My problems";
+    return { ...this.add(collection.trim() || fileName.replace(/\.[^.]+$/, "") || "My problems", problems), skipped };
+  }
+
+  /** Files already imported from a repository. */
+  sources(repo: string) {
+    return new Set(this.lib.db.all<{ source: string }>("SELECT source FROM tsume WHERE source LIKE ? || ':%'", repo).map((r) => r.source.slice(repo.length + 1)));
+  }
+
+  add(name: string, problems: TsumeProblem[], source = "") {
     let added = 0;
     this.lib.db.tx(() => {
       for (const p of problems) {
         const r = this.lib.db.run(
-          `INSERT OR IGNORE INTO tsume (collection, title, sfen, answer, mate_len, created_at) VALUES (?,?,?,?,?,?)`,
+          `INSERT OR IGNORE INTO tsume (collection, title, sfen, answer, mate_len, created_at, source) VALUES (?,?,?,?,?,?,?)`,
           name,
           p.title,
           p.sfen,
           p.answer.join(" "),
           p.answer.length,
           Date.now(),
+          source,
         );
         if (Number(r.changes)) added++;
       }
     });
-    return { collection: name, found: problems.length, added, duplicates: problems.length - added, skipped };
+    return { collection: name, found: problems.length, added, duplicates: problems.length - added };
   }
 
   collections() {
     return this.lib.db.all<{ collection: string; problems: number; solved: number; tried: number }>(
       `SELECT collection, COUNT(*) problems, SUM(CASE WHEN last_result = 'solved' THEN 1 ELSE 0 END) solved,
               SUM(CASE WHEN attempts > 0 THEN 1 ELSE 0 END) tried
-       FROM tsume GROUP BY collection ORDER BY MAX(created_at) DESC`,
+       FROM tsume GROUP BY collection ORDER BY MAX(source <> ''), CASE WHEN source <> '' THEN mate_len END, MAX(created_at) DESC`,
     );
   }
 

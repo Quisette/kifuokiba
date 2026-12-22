@@ -196,6 +196,8 @@ export class Db {
     this.ensureColumn("games", "clear_white_ply", "INTEGER");
     // Comma-separated kinds of the move (see core/movekind.ts); NULL until worked out.
     this.ensureColumn("plies", "move_kind", "TEXT");
+    // Where a downloaded problem came from ("owner/repo:path"), so it is fetched only once.
+    this.ensureColumn("tsume", "source", "TEXT NOT NULL DEFAULT ''");
     // The bioshogi version that tagged the game (see tagger.ts); NULL until it has.
     this.ensureColumn("games", "auto_tagged", "TEXT");
     // For flagged moves: the threat (null-move best reply) in the position before the move.

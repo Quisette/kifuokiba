@@ -15,6 +15,23 @@
       </div>
     </section>
 
+    <section class="panel box importer">
+      <div class="cap">From GitHub</div>
+      <div class="muted small">
+        A public repository of tsume kifu, with a folder per mate length.
+        <a :href="`https://github.com/${SUGGESTED}`" target="_blank" rel="noreferrer">{{ SUGGESTED }}</a> has about 2,200 problems of 1 to 17 moves. They are downloaded into your own library.
+      </div>
+      <div class="row">
+        <input v-model="repo" aria-label="GitHub repository" placeholder="owner/name" style="min-width: 260px" />
+        <button type="button" class="btn" :disabled="github?.running" @click="importGithub">{{ github?.running ? "Downloading…" : "Download" }}</button>
+        <span v-if="github?.repo" class="small" role="status" :class="{ warn: github.error }">
+          <template v-if="github.error">{{ github.error }}</template>
+          <template v-else-if="github.running">{{ github.done }} of {{ github.total || "…" }}</template>
+          <template v-else>{{ github.added }} added<template v-if="github.skipped">, {{ github.skipped }} unreadable</template>.</template>
+        </span>
+      </div>
+    </section>
+
     <div v-if="!collections.length" class="empty">No collections yet.</div>
     <div v-else class="cols">
       <button
@@ -35,7 +52,7 @@
         <button type="button" class="btn small danger" style="margin-left: auto" @click="remove">Delete collection</button>
       </div>
       <div class="grid">
-        <div v-for="t in problems" :key="t.id" class="panel card">
+        <div v-for="t in problems.slice(0, limit)" :key="t.id" class="panel card">
           <ShogiBoard :sfen="t.sfen" compact :flip="t.sfen.split(' ')[1] === 'w'" />
           <div class="meta">
             <span class="serif mate">{{ t.mate_len ? `${t.mate_len}手詰` : "詰将棋" }}</span>
@@ -49,13 +66,14 @@
           </div>
         </div>
       </div>
+      <button v-if="problems.length > limit" type="button" class="btn" style="margin-top: 16px" @click="limit += PAGE">Show more ({{ problems.length - limit }} left)</button>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 // Mate problems imported from files (see src/server/tsume.ts), solved in Practice's mate mode.
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { api, fileToBase64, toast } from "../api";
 import { go, route } from "../router";
 import ShogiBoard from "./ShogiBoard.vue";
@@ -78,9 +96,34 @@ async function refresh() {
 }
 onMounted(refresh);
 
+const PAGE = 48;
+const limit = ref(PAGE);
+const SUGGESTED = "Crossing-Void/tsume-shogi";
+const repo = ref(SUGGESTED);
+const github = ref<{ running: boolean; repo: string; done: number; total: number; added: number; skipped: number; error: string } | null>(null);
+let timer: ReturnType<typeof setTimeout> | undefined;
+async function pollGithub() {
+  clearTimeout(timer);
+  const was = github.value?.running;
+  github.value = await api.get("/api/tsume/github");
+  if (github.value?.running) timer = setTimeout(pollGithub, 700);
+  else if (was) await refresh();
+}
+async function importGithub() {
+  try {
+    github.value = await api.post("/api/tsume/github", { repo: repo.value });
+    await pollGithub();
+  } catch (err) {
+    toast(String(err));
+  }
+}
+onMounted(pollGithub);
+onUnmounted(() => clearTimeout(timer));
+
 function open(c: string) {
   go(`puzzles?tab=tsume&collection=${encodeURIComponent(c)}`);
   current.value = c;
+  limit.value = PAGE;
   void refresh();
 }
 
