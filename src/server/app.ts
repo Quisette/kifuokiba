@@ -882,6 +882,7 @@ export function createApp(opts: AppOptions) {
     },
     async close() {
       watcher.close();
+      tsume.stop();
       backups.stop();
       for (const r of sseClients) r.end();
       await analysis.shutdown();

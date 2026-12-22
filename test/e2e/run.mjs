@@ -654,6 +654,52 @@ try {
   check(solvedCol?.solved === 1, "solving a tsume problem on the board records it");
   await shot("08h-tsume-solved");
 
+  // A whole book as shogimap-crawler writes it: one good problem, one whose answer doesn't mate.
+  const scanFile = path.join(data, "book.json");
+  writeFileSync(
+    scanFile,
+    JSON.stringify({
+      isPdf: true,
+      problems: [
+        { number: 1, kind: "tsume", sfen: "8k/9/8P/9/9/9/9/9/9 b 2G 1", moves: ["G*1b"], source: "book" },
+        { number: 2, kind: "tsume", sfen: "4k4/9/4P4/9/9/9/9/9/9 b G 1", moves: ["G*4b"], source: "book", bookCorrections: [{ ply: 1 }] },
+      ],
+    }),
+  );
+  await page.goto(base + "/#/puzzles?tab=tsume");
+  await page.waitForSelector(".importer");
+  await page.setInputFiles('.importer input[type="file"]', scanFile);
+  await page.click(".chip:has-text('1 to look at')");
+  await page.waitForSelector(".note:has-text('end in mate')");
+  const doubtful = await page.textContent(".grid");
+  check((await page.$$(".card")).length === 1 && doubtful.includes("第2問") && doubtful.includes("Compare with the book"), "an answer that doesn't mate is pointed out");
+  await shot("08i-tsume-doubt");
+  // Wrong tries: the king's way out is played, and a move that isn't check is refused.
+  await page.click(".chip:has-text('1 to look at')");
+  await page.click(".card:has-text('第1問') >> text=Solve");
+  await page.waitForSelector(".board.operation", { state: "attached" });
+  await page.waitForTimeout(400);
+  const dropGold = async (file, rank) => {
+    const g = await page.locator(".hand.front img.piece-image").first().boundingBox();
+    await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
+    await page.waitForTimeout(150);
+    await clickSquare(file, rank);
+  };
+  await dropGold(2, 1);
+  await page.waitForSelector(".warning");
+  check(/☖２一玉.*(gets away|no mate)/.test(await page.textContent(".warning")), "a wrong move in a tsume shows how the king gets away");
+  await shot("08j-tsume-escape");
+  await page.click("text=Take back");
+  await page.waitForTimeout(300);
+  await dropGold(5, 5);
+  await page.waitForSelector(".status.stuck");
+  check((await page.textContent(".warning")).includes("isn't check"), "a move that isn't check is refused in a tsume");
+  await page.click("text=Take back");
+  await page.waitForTimeout(300);
+  await dropGold(1, 2);
+  await page.waitForSelector(".status.won");
+  check(true, "the right move solves it after wrong tries");
+
   await page.goto(base + "/#/repertoire");
   await page.waitForSelector(".layout, .empty");
   check(!(await page.textContent(".page")).includes("Loading"), "opening drill loads");

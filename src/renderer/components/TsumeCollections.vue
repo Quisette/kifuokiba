@@ -4,7 +4,8 @@
       <div class="cap">Import problems</div>
       <div class="muted small">
         Tsume KIF/KI2/CSA files (one problem each, the answer as the moves), SFEN lines with optional answer moves (<code>&lt;sfen&gt; moves G*1b</code>), or
-        JSON/NDJSON with <code>sfen</code> and <code>answer</code>, as shogimap-crawler writes.
+        JSON/NDJSON with <code>sfen</code> and <code>answer</code>, or a whole book as shogimap-crawler writes it.
+        Each answer is checked: legal, every move check, and as short as the mate can be.
       </div>
       <div class="row">
         <input v-model="name" placeholder="Collection name (default: file name)" aria-label="Collection name" style="min-width: 260px" />
@@ -49,10 +50,12 @@
     <template v-if="current">
       <div class="row progress">
         <span class="muted small">{{ solvedCount }} of {{ problems.length }} solved · failed ones and new ones first</span>
+        <span v-if="unchecked" class="muted small" role="status">Checking answers: {{ unchecked }} to go</span>
+        <button v-if="doubts.length || onlyDoubts" type="button" class="chip" :class="{ on: onlyDoubts }" :aria-pressed="onlyDoubts" @click="onlyDoubts = !onlyDoubts">{{ doubts.length }} to look at</button>
         <button type="button" class="btn small danger" style="margin-left: auto" @click="remove">Delete collection</button>
       </div>
       <div class="grid">
-        <div v-for="t in problems.slice(0, limit)" :key="t.id" class="panel card">
+        <div v-for="t in listed.slice(0, limit)" :key="t.id" class="panel card">
           <ShogiBoard :sfen="t.sfen" compact :flip="t.sfen.split(' ')[1] === 'w'" />
           <div class="meta">
             <span class="serif mate">{{ t.mate_len ? `${t.mate_len}手詰` : "詰将棋" }}</span>
@@ -60,13 +63,15 @@
             <span v-else-if="t.last_result === 'failed'" class="mark l3">failed</span>
             <span class="muted small title">{{ t.title }}</span>
           </div>
+          <p v-if="t.checked === 'unproved'" class="muted small unproved">The answer mates, but the app couldn't prove it is the shortest.</p>
+          <p v-for="n in notes(t)" :key="n" class="note small">{{ n }}.</p>
           <div class="row">
             <a class="btn small primary" :href="solveHref(t)">Solve</a>
             <button v-if="t.firstText" type="button" class="btn small" @click="shown.add(t.id)">{{ shown.has(t.id) ? t.firstText : "First move" }}</button>
           </div>
         </div>
       </div>
-      <button v-if="problems.length > limit" type="button" class="btn" style="margin-top: 16px" @click="limit += PAGE">Show more ({{ problems.length - limit }} left)</button>
+      <button v-if="listed.length > limit" type="button" class="btn" style="margin-top: 16px" @click="limit += PAGE">Show more ({{ listed.length - limit }} left)</button>
     </template>
   </div>
 </template>
@@ -78,8 +83,8 @@ import { api, fileToBase64, toast } from "../api";
 import { go, route } from "../router";
 import ShogiBoard from "./ShogiBoard.vue";
 
-type Collection = { collection: string; problems: number; solved: number; tried: number };
-type Problem = { id: number; title: string; sfen: string; mate_len: number; last_result: string; firstText: string };
+type Collection = { collection: string; problems: number; solved: number; tried: number; unchecked: number };
+type Problem = { id: number; title: string; sfen: string; mate_len: number; last_result: string; firstText: string; checked: string; note: string; source_note: string };
 
 const name = ref("");
 const importing = ref(false);
@@ -89,10 +94,24 @@ const problems = ref<Problem[]>([]);
 const shown = reactive(new Set<number>());
 const solvedCount = computed(() => problems.value.filter((p) => p.last_result === "solved").length);
 
+const notes = (t: Problem) => [t.note, t.source_note].filter(Boolean);
+const doubts = computed(() => problems.value.filter((t) => notes(t).length));
+const onlyDoubts = ref(false);
+const listed = computed(() => (onlyDoubts.value ? doubts.value : problems.value));
+const unchecked = computed(() => collections.value.find((c) => c.collection === current.value)?.unchecked ?? 0);
+let checking: ReturnType<typeof setTimeout> | undefined;
+let gone = false;
+onUnmounted(() => {
+  gone = true;
+  clearTimeout(checking);
+});
+
 async function refresh() {
+  clearTimeout(checking);
   collections.value = await api.get<Collection[]>("/api/tsume");
   if (!collections.value.some((c) => c.collection === current.value)) current.value = collections.value[0]?.collection ?? "";
   problems.value = current.value ? await api.get<Problem[]>(`/api/tsume/problems?collection=${encodeURIComponent(current.value)}`) : [];
+  if (unchecked.value && !gone) checking = setTimeout(refresh, 1500);
 }
 onMounted(refresh);
 
@@ -124,6 +143,7 @@ function open(c: string) {
   go(`puzzles?tab=tsume&collection=${encodeURIComponent(c)}`);
   current.value = c;
   limit.value = PAGE;
+  onlyDoubts.value = false;
   void refresh();
 }
 
@@ -169,6 +189,13 @@ const solveHref = (t: Problem) =>
 </script>
 
 <style scoped>
+.unproved {
+  margin: 0;
+}
+.note {
+  margin: 0;
+  color: var(--bad);
+}
 .importer {
   padding: 16px;
   display: flex;

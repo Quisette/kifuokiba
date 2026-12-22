@@ -120,6 +120,35 @@ it("downloads a repository of problems into a collection per mate length, once",
   expect((await done()).error).toMatch(/no public repository/);
 });
 
+it("imports a whole book from shogimap-crawler, checks the answers and keeps its doubts", async () => {
+  const problem = (n: number, o: object) => ({ number: n, kind: "tsume", sfen: ONE, moves: ["G*1b"], source: "book", bookCorrections: [], uncertainCells: [], warnings: [], ...o });
+  const text = JSON.stringify({
+    isPdf: true,
+    totalPages: 4,
+    problems: [
+      problem(1, {}),
+      problem(2, { sfen: "4k4/9/4P4/9/9/9/9/9/9 b G 1", moves: ["G*5b"], bookCorrections: [{ ply: 1, raw: "x", fixed: "y" }] }),
+      problem(3, { sfen: "k8/9/P8/9/9/9/9/9/9 b G 1", moves: ["G*8b"] }),
+      problem(4, { sfen: "3k5/9/3P5/9/9/9/9/9/9 b G 1", moves: [], source: "none" }),
+      problem(5, { sfen: "2k6/9/2P6/9/9/9/9/9/9 b G 1", moves: ["G*7b", "9i9h"] }),
+      problem(6, { kind: "必至" }),
+    ],
+  });
+  expect((await call("POST", "/api/tsume/import", { text, collection: "book" })).body).toMatchObject({ found: 5, added: 5, skipped: 1 });
+  const unchecked = async () => (await call("GET", "/api/tsume")).body.find((c: { collection: string }) => c.collection === "book").unchecked;
+  for (let i = 0; i < 100 && (await unchecked()); i++) await new Promise((r) => setTimeout(r, 50));
+  const list = (await call("GET", "/api/tsume/problems?collection=book")).body;
+  expect(list.map((t: { title: string }) => t.title)).toEqual(["第1問", "第2問", "第3問", "第4問", "第5問"]);
+  expect(list[0]).toMatchObject({ checked: "ok", note: "", source_note: "" });
+  // The answer plays through, but the reader had to change it to get there.
+  expect(list[1]).toMatchObject({ checked: "ok", note: "" });
+  expect(list[1].source_note).toMatch(/Compare with the book: moves of the answer were corrected/);
+  expect(list[2]).toMatchObject({ checked: "doubt", note: "The answer doesn't end in mate" });
+  // No answer in the book: the app's own.
+  expect(list[3]).toMatchObject({ checked: "ok", answer: "G*6b", mate_len: 1 });
+  expect(list[4].source_note).toMatch(/Move 2 of the answer, 9i9h, isn't legal here/);
+});
+
 it("reads repository names and folder names", () => {
   expect(parseRepo(" https://github.com/Crossing-Void/tsume-shogi/ ")).toBe("Crossing-Void/tsume-shogi");
   expect(parseRepo("a/b.git")).toBe("a/b");

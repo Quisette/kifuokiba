@@ -2,7 +2,7 @@
   <div class="page">
     <PageHead :title="goalMate ? (mateLen ? `Mate in ${mateLen}` : 'Find the mate') : goalConvert ? 'Win it again' : 'Play it out'" :jp="goalMate ? '詰将棋' : goalConvert ? '勝ち切り' : '実戦練習'">
       <template #sub>
-        <template v-if="goalMate">{{ mySideMark }} to move and mate. Every move must keep the mate; the engine defends.</template>
+        <template v-if="goalMate">{{ mySideMark }} to move and mate. Every move must be check and keep the mate. The defence holds out as long as it can.</template>
         <template v-else-if="goalConvert">You were winning here and let it slip. Don't let your winning chances fall below {{ KEEP }}%.</template>
         <template v-else>You play {{ mySideMark }} from this position; the engine answers.</template>
       </template>
@@ -16,8 +16,8 @@
           :last-move="lastMove"
           :allow-move="state === 'yours'"
           :flip="mySide === 'white'"
-          :black-name="mySide === 'black' ? 'You' : 'Engine'"
-          :white-name="mySide === 'white' ? 'You' : 'Engine'"
+          :black-name="mySide === 'black' ? 'You' : opponent"
+          :white-name="mySide === 'white' ? 'You' : opponent"
           :max-height="640"
           @move="play"
         />
@@ -25,12 +25,12 @@
       <div class="side">
         <section class="panel box">
           <div class="status" :class="state">{{ statusText }}</div>
-          <div v-if="warning" class="warning">{{ warning }}</div>
-          <div class="bar" :title="evalLabel">
+          <div v-if="warning" class="warning" role="status">{{ warning }}</div>
+          <div v-if="!goalMate || myWinRate !== null" class="bar" :title="evalLabel">
             <span :style="{ width: (myWinRate ?? 50) + '%' }"></span>
           </div>
-          <div class="muted small">{{ evalLabel }}</div>
-          <label class="field">
+          <div v-if="!goalMate || myWinRate !== null" class="muted small">{{ evalLabel }}</div>
+          <label v-if="!goalMate" class="field">
             Engine time per move
             <select v-model.number="movetimeMs" :disabled="state === 'thinking'">
               <option :value="100">0.1 s (weak)</option>
@@ -42,7 +42,7 @@
           <div class="row">
             <button type="button" class="btn" :disabled="state === 'thinking' || myMoves === 0" @click="takeBack">↶ Take back</button>
             <button type="button" class="btn" :disabled="state === 'thinking' || moves.length === 0" @click="restart">Restart</button>
-            <button type="button" class="btn danger" :disabled="state !== 'yours'" @click="resign">{{ goalMate ? "Give up" : "Resign" }}</button>
+            <button type="button" class="btn danger" :disabled="state !== 'yours' && state !== 'stuck'" @click="resign">{{ goalMate ? "Give up" : "Resign" }}</button>
           </div>
         </section>
         <section class="panel box moves">
@@ -59,24 +59,29 @@
 
 <script setup lang="ts">
 // Play a position out against the configured USI engine, one /api/analyze-position call per engine move.
-import { computed, ref, watch } from "vue";
+// In a mate puzzle the app's own solver defends; the engine is asked only when the solver can't tell.
+import { computed, nextTick, ref, watch } from "vue";
 import { Color, Position, formatMove } from "tsshogi";
 import { api, evalText, winRate } from "../api";
 import { route } from "../router";
 import PageHead from "../components/PageHead.vue";
 import ShogiBoard from "../components/ShogiBoard.vue";
+import { defendTsume, withDefenderHand } from "../../core/tsume";
 
 type Line = { score?: number; mate?: number };
 type SearchReply = { best: string; score?: number; mate?: number; lines: Line[] };
-type State = "yours" | "thinking" | "won" | "lost" | "error";
+/** stuck: a move that ends the try, but can be taken back. */
+type State = "yours" | "thinking" | "stuck" | "won" | "lost" | "error";
 
-const start = Position.newBySFEN(route.query.get("sfen") ?? "")?.sfen ?? "";
+// Mate puzzles: the user must keep a forced mate on every move.
+const goalMate = route.query.get("goal") === "mate";
+const given = Position.newBySFEN(route.query.get("sfen") ?? "")?.sfen ?? "";
+const start = goalMate && given ? withDefenderHand(given) : given;
+const opponent = goalMate ? "Defence" : "Engine";
 const startPly = Number(start.split(" ")[3] ?? 1) - 1;
 const backHref = route.query.get("back") ? "#/" + route.query.get("back") : "";
 const mySide = start && Position.newBySFEN(start)!.color === Color.WHITE ? "white" : "black";
 const mySideMark = mySide === "black" ? "☗" : "☖";
-// Mate puzzles: the user must keep a forced mate on every move.
-const goalMate = route.query.get("goal") === "mate";
 const mateLen = goalMate ? Number(route.query.get("mate")) || 0 : 0;
 // A problem from a tsume collection: its first outcome is recorded.
 const tsumeId = Number(route.query.get("tsume")) || 0;
@@ -130,7 +135,8 @@ const statusText = computed(
   () =>
     ({
       yours: "Your move",
-      thinking: "Engine is thinking…",
+      stuck: "Not check",
+      thinking: goalMate ? "Looking for a way out…" : "Engine is thinking…",
       won: goalMate
         ? `詰み. Solved in ${myMoves.value} move${myMoves.value === 1 ? "" : "s"}. 🎉`
         : goalConvert && lowest.value !== null
@@ -145,6 +151,8 @@ async function play(usi: string) {
   if (state.value !== "yours") return;
   moves.value = [...moves.value, usi];
   state.value = "thinking";
+  const local = goalMate ? await defend() : null;
+  if (local?.settled) return;
   try {
     const r = await api.post<SearchReply>("/api/analyze-position", { sfen: start, moves: moves.value, movetimeMs: movetimeMs.value });
     score.value = r.score ?? null;
@@ -169,11 +177,49 @@ async function play(usi: string) {
     moves.value = [...moves.value, r.best];
     state.value = matesNow ? "lost" : "yours";
   } catch (e) {
+    if (local?.reply) {
+      moves.value = [...moves.value, local.reply];
+      warning.value = "This one is too deep for the app to judge, and there is no engine to ask. The defence plays on.";
+      state.value = "yours";
+      return;
+    }
     moves.value = moves.value.slice(0, -1);
     error.value = String(e);
     state.value = "error";
     setTimeout(() => state.value === "error" && (state.value = "yours"), 4000);
   }
+}
+
+/** Answers my move in a mate puzzle. Not settled when the solver ran out before it could tell. */
+async function defend(): Promise<{ settled: boolean; reply?: string }> {
+  // Let the board show my move first.
+  await nextTick();
+  await new Promise((r) => setTimeout(r, 30));
+  const pos = Position.newBySFEN(current.value)!;
+  const r = defendTsume(current.value);
+  score.value = mate.value = null;
+  if (r.result === "quiet") {
+    if (!tsumeId) return { settled: false };
+    warning.value = "That isn't check. In tsume every move of the attacker has to be: take it back and try again.";
+    state.value = "stuck";
+    return { settled: true };
+  }
+  if (r.result === "mated") {
+    warning.value = "";
+    state.value = "won";
+    return { settled: true };
+  }
+  const text = formatMove(pos, pos.createMoveByUSI(r.reply)!);
+  const left = mateLen - moves.value.length;
+  if (r.result === "holds") {
+    warning.value = "";
+    mate.value = r.plies * (mySide === "black" ? 1 : -1);
+  } else if (r.result === "escapes") warning.value = `${text} gets away: no checks lead to mate any more. Take it back and try again.`;
+  else if (mateLen && r.plies >= left) warning.value = `After ${text} there is no mate within ${r.plies} moves. Take it back and try again.`;
+  else return { settled: false, reply: r.reply };
+  moves.value = [...moves.value, r.reply];
+  state.value = "yours";
+  return { settled: true };
 }
 
 function takeBack() {

@@ -298,3 +298,14 @@ The rest of the app starts from games you have played. This is for the time befo
 - ✅ `server/library.ts` is now storage only (import, listing, evals, regrading). `moveText`/`pvText` moved to `core/notation.ts` (pure), and rebuilding a game's record (branches, merging variations, KIF/CSA export with evals) moved to `server/records.ts`. Callers import those directly, with no aliases left on `Library`.
 - `app.ts` registers all routes in one function. Group them by area (`routes/cards.ts` and so on) once it gets past ~800 lines.
 - The mock engine only counts material, so grading quality is tested only by hand against a real engine.
+
+## Tsume solver
+
+`src/core/tsume.ts` finds the shortest mate in which every attacking move is check. It runs without an engine, in the page (Practice) and on the server (import checks). Written for this app.
+
+- **Search.** Two plies deeper at a time, attacker moves that leave the fewest answers first, with tables of positions already proved and of the answer that last refuted a check. A dropped-pawn mate (打ち歩詰め) isn't a mate. A drop between counts for nothing (無駄合) if it can be taken with check and the mate still comes as fast without the piece taken. That is first tried with the defender keeping the piece, which only helps the defence and keeps drops along a long line from multiplying.
+- **What it claims.** "None" only when the checks run out at every depth. When it stops at a depth or a node limit, it says "no mate within n" or nothing at all, and Practice asks the engine if there is one.
+- **Defender's hand.** Many files leave it empty. It is then filled with every piece not on the board or in the attacker's hand, which is the convention.
+- **Import.** Problems are stored first and checked one by one afterwards (`Tsume.check`), pausing as long as each took. `checked` is `ok`, `unproved` (the answer mates, but the limit came first) or `doubt` with the reason in `note`. A missing answer is filled in when the solver finds one.
+- **Books read by shogimap-crawler.** An answer that plays through doesn't prove that the board was read right, since corrections can hide a wrong square. So its own doubts (corrected moves, unclear or repaired squares, warnings) stay on the problem as `source_note`, even when the answer checks out.
+- **Measured** on the Crossing-Void collection, 100,000 nodes a problem: of 2,205 problems 2,134 are proved, 60 unproved (all 9 moves or longer) and 11 doubtful, with at most 0.6 s for one. Move generation is tested against tsshogi in random games, and results against brute force on random positions.
