@@ -161,6 +161,7 @@ export const judging: Chapter = {
         },
       ],
       related: [
+        { label: "Judge positions from your own analysed games", href: "#/judge" },
         { label: "Go through one of your games", href: "#/library" },
         { label: "Practise mates", href: "#/puzzles?tab=tsume" },
       ],
