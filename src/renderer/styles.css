@@ -126,6 +126,10 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
+/* The Japanese font lacks many Chinese characters, and mixing two looks broken. */
+[lang="zh-Hant"] {
+  font-family: "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
 a {
   color: var(--link);
 }

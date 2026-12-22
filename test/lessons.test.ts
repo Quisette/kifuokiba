@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Color, PieceType, Position, Square } from "tsshogi";
 import { CHAPTERS, LESSONS } from "../src/core/lessons/index.js";
 import { IllegalReason, PlayStep, afterMove, answers, legalMoves, meets, missText, withTurn } from "../src/core/lesson.js";
+import { eachText, inChinese, markOf, textsOf, translated } from "../src/core/lessons/zh.js";
 import { endsInMate } from "../src/core/threat.js";
 import { setupProblems } from "../src/core/setup.js";
 import { moveText } from "../src/core/notation.js";
@@ -178,5 +179,30 @@ describe("judging an answer", () => {
     expect(meets("7nk/9/7G1/9/9/9/9/9/4K4 b P 1", "P*1b", { type: "mate" })).toBe(false);
     expect(meets("4k4/9/9/9/9/9/4P4/9/4K4 b P 1", "P*5d", { type: "drop" })).toBe(false);
     expect(meets("nonsense", "5a5b", { type: "any" })).toBe(false);
+  });
+});
+
+describe("the Chinese course", () => {
+  const set = (s: string, re: RegExp) => [...new Set(s.match(re) ?? [])].sort();
+  it.each(LESSONS.map((l) => [l.id, l] as const))("%s is translated from the current English", (id, l) => {
+    const zh = translated(id);
+    const en = textsOf(l);
+    // If this fails, go over the lesson in zh.json, then set its "of" to the expected mark.
+    expect(zh?.of).toBe(markOf(l));
+    expect(zh.text).toHaveLength(en.length);
+    en.forEach((s, i) => {
+      // The same squares, moves and paragraphs, and Chinese throughout.
+      for (const re of [/[1-9][一二三四五六七八九]/g, /[☗☖△][1-9同][^\s?？,.。，、;：:"」]*/g]) expect(set(zh.text[i], re), zh.text[i]).toEqual(set(s, re));
+      expect(zh.text[i].split("\n\n").length).toBe(s.split("\n\n").length);
+      if (/[a-z]{4}/.test(s)) expect(zh.text[i]).toMatch(/[一-鿿]/);
+    });
+  });
+  it("changes only the texts", () => {
+    const blank = (c: (typeof CHAPTERS)[number]) => ({ ...c, title: "", lessons: c.lessons.map((l) => eachText(l, () => "x")) });
+    expect(CHAPTERS.map(inChinese).map(blank)).toEqual(CHAPTERS.map(blank));
+    for (const c of CHAPTERS) expect(inChinese(c).title).not.toBe(c.title);
+  });
+  it("says what a move missed in Chinese too", () => {
+    expect(missText("4k4/9/4P4/9/9/9/9/9/9 b G 1", "G*4b", { type: "mate" }, "zh")).toMatch(/^是王手，但沒有將死：對方可以走 ☖/);
   });
 });

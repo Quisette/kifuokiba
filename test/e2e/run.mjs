@@ -512,6 +512,20 @@ try {
   await page.waitForSelector(".chapter .res.win");
   check((await page.textContent(".page-head")).includes("Go on: Mate in three") && (await page.textContent(".sub")).startsWith("1 of"), "the course shows what's done and where to go on");
   await shot("06k-learn");
+  // The course in Chinese: the choice is kept, and an answer already given changes language with the page.
+  await page.click(".page-head button:has-text('中文')");
+  check((await page.textContent(".page-head")).includes("繼續：三手詰") && (await page.textContent(".chapters")).includes("認識棋子"), "the course can be read in Chinese");
+  await shot("06m-learn-zh");
+  await page.goto(base + "/#/lesson/mate");
+  await page.waitForSelector(".steps");
+  await page.click(".btn:has-text('下一節')");
+  await page.click(".choice:has-text('每一格都被控制了')");
+  check((await page.textContent(".feedback")).includes("金本身可以被吃掉"), "a lesson answers in Chinese");
+  await shot("06n-lesson-zh");
+  await page.click(".page-head button:has-text('English')");
+  check((await page.textContent(".feedback")).includes("the gold itself can be taken"), "switching the language keeps the answer on the page");
+  await page.goto(base + "/#/learn");
+  await page.waitForSelector(".chapter li a");
   // Opening lines: browse one, then drill it, which saves it as a study once.
   await page.click(".page-head a:has-text('Opening lines')");
   await page.waitForSelector(".group li");

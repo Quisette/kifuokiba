@@ -162,21 +162,24 @@ export function withTurn(sfen: string, color: Color): string {
 }
 
 /** Why a legal move doesn't do what was asked, from the board alone. */
-export function missText(sfen: string, usi: string, goal: Goal): string {
+export function missText(sfen: string, usi: string, goal: Goal, lang: "en" | "zh" = "en"): string {
+  const say = (en: string, zh: string) => (lang === "zh" ? zh : en);
   if (goal.type === "mate") {
     const pos = afterMove(sfen, usi);
-    if (!pos?.checked) return "That isn't check, so it can't be mate.";
+    if (!pos?.checked) return say("That isn't check, so it can't be mate.", "這一手不是王手，所以不可能將死。");
     const out = legalMoves(pos)[0];
-    return out ? `Check, but not mate: the answer is ${moveText(pos.sfen, out.usi)}.` : "";
+    const text = out && moveText(pos.sfen, out.usi);
+    return out ? say(`Check, but not mate: the answer is ${text}.`, `是王手，但沒有將死：對方可以走 ${text}。`) : "";
   }
   if (goal.type === "defend") {
     const next = afterMove(sfen, usi);
     const mate = next && answers(next.sfen, { type: "mate" })[0];
-    return mate ? `Now ${moveText(next.sfen, mate)} is mate.` : "";
+    const text = mate && moveText(next.sfen, mate);
+    return mate ? say(`Now ${text} is mate.`, `接著 ${text} 就將死了。`) : "";
   }
-  if (goal.type === "check") return "The king isn't attacked after that move.";
-  if (goal.type === "promote") return "A legal move, but nothing promoted.";
-  if (goal.type === "drop") return "That moves a piece on the board. Use one from your hand, on the stand beside it.";
-  if (goal.type === "capture") return "A legal move, but it doesn't take the piece.";
-  return "A legal move, but not the one this is about.";
+  if (goal.type === "check") return say("The king isn't attacked after that move.", "走完這一手，玉沒有受到攻擊。");
+  if (goal.type === "promote") return say("A legal move, but nothing promoted.", "這一手合法，但沒有棋子成。");
+  if (goal.type === "drop") return say("That moves a piece on the board. Use one from your hand, on the stand beside it.", "這是移動棋盤上的棋子。請用你手上的，就在旁邊的駒台上。");
+  if (goal.type === "capture") return say("A legal move, but it doesn't take the piece.", "這一手合法，但沒有吃掉那個棋子。");
+  return say("A legal move, but not the one this is about.", "這一手合法，但不是這裡要練的那一手。");
 }

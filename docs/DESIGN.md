@@ -309,3 +309,9 @@ The rest of the app starts from games you have played. This is for the time befo
 - **Import.** Problems are stored first and checked one by one afterwards (`Tsume.check`), pausing as long as each took. `checked` is `ok`, `unproved` (the answer mates, but the limit came first) or `doubt` with the reason in `note`. A missing answer is filled in when the solver finds one.
 - **Books read by shogimap-crawler.** An answer that plays through doesn't prove that the board was read right, since corrections can hide a wrong square. So its own doubts (corrected moves, unclear or repaired squares, warnings) stay on the problem as `source_note`, even when the answer checks out.
 - **Measured** on the Crossing-Void collection, 100,000 nodes a problem: of 2,205 problems 2,134 are proved, 60 unproved (all 9 moves or longer) and 11 doubtful, with at most 0.6 s for one. Move generation is tested against tsshogi in random games, and results against brute force on random positions.
+
+## The course in Chinese
+
+- Only the course is translated: lesson texts, their buttons and what is said about wrong moves. The rest of the app stays in English. The choice is kept per device (`renderer/lessonLang.ts`) and starts as Chinese when the browser's language is.
+- The English in `core/lessons/*.ts` is the source. `core/lessons/zh.json` lists each lesson's texts in the order `eachText` visits them, so positions, answers and links are never copied.
+- Each lesson in it carries a mark of the English it was made from. After an English text changes, `test/lessons.test.ts` fails until the translation is gone over. The tests also check that both name the same squares, moves and paragraphs. They can't check the wording.
