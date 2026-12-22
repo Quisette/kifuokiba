@@ -23,6 +23,7 @@
           <div class="menu-list float" @click="closeMenu">
             <a :href="`#/practice?sfen=${encodeURIComponent(cur.sfen)}&back=game/${id}`">Play it out against the engine</a>
             <a :href="`#/guess?game=${id}&ply=${cursor}`">Guess the moves</a>
+            <a :href="`#/recall?game=${id}`">Replay from memory</a>
             <button type="button" @click="writeReview">Write review note</button>
             <button type="button" @click="analyse">{{ game.analysis_status === "done" ? "Analyse again" : "Analyse" }}</button>
             <hr />

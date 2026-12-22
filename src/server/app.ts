@@ -35,6 +35,8 @@ import { FolderWatcher } from "./watch.js";
 import { BookCache, OpeningBook } from "./book.js";
 import { insightsFromStats } from "./insights.js";
 import { checkGuess, GuessError } from "./guess.js";
+import { judge, JudgeError, judgeStats, nextPosition, PHASES } from "./judge.js";
+import { recallGames, recalls, RecallError, saveRecall } from "./recall.js";
 import { LanServer } from "./lan.js";
 import { Tsume } from "./tsume.js";
 import { FetchBytes, GithubTsume, parseRepo } from "./fetchers/github-tsume.js";
@@ -360,6 +362,29 @@ export function createApp(opts: AppOptions) {
       return await checkGuess(lib, analysis, id(p), Number(b.ply), String(b.usi));
     } catch (e) {
       if (e instanceof GuessError || /illegal move/.test(String(e))) throw new HttpError(400, (e as Error).message);
+      throw e;
+    }
+  });
+  route("GET", "/api/judge", (_r, url) => ({
+    position: nextPosition(lib, PHASES.find((p) => p === url.searchParams.get("phase"))),
+    stats: judgeStats(lib),
+  }));
+  route("POST", "/api/judge", (_r, _u, _p, body) => {
+    const b = body as { gameId: number; ply: number; guess: number };
+    try {
+      return { ...judge(lib, Number(b.gameId), Number(b.ply), Number(b.guess ?? NaN)), stats: judgeStats(lib) };
+    } catch (e) {
+      if (e instanceof JudgeError) throw new HttpError(400, e.message);
+      throw e;
+    }
+  });
+  route("GET", "/api/recall", () => recallGames(lib));
+  route("GET", "/api/games/:id/recall", (_r, _u, p) => recalls(lib, id(p)));
+  route("POST", "/api/games/:id/recall", (_r, _u, p, body) => {
+    try {
+      return saveRecall(lib, id(p), body as object);
+    } catch (e) {
+      if (e instanceof RecallError) throw new HttpError(400, e.message);
       throw e;
     }
   });

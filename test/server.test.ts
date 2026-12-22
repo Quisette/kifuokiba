@@ -574,7 +574,8 @@ describe("streamed analysis", () => {
     expect(lines.length).toBeGreaterThanOrEqual(2);
     const depths = lines.map((e) => e.data.lines[0].depth);
     expect(depths.at(-1)).toBeGreaterThan(depths[0]);
-    expect(lines[0].data.lines).toHaveLength(2);
+    // The first event may come between the two lines the engine writes for one depth.
+    expect(lines.at(-1)!.data.lines).toHaveLength(2);
     expect(lines[0].data.lines[0].text).toMatch(/^△/);
     const done = ev.at(-1)!;
     expect(done.event).toBe("done");

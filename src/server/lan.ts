@@ -15,12 +15,14 @@ export type LanInfo = { enabled: boolean; running: boolean; port: number; urls: 
 const COOKIE = "kifu_lan";
 const DEFAULT_PORT = 3211;
 
-/** Writes allowed from the network: answering and rating cards, guessing moves, playing positions out, drilling studies. */
+/** Writes allowed from the network: answering and rating cards, guessing moves, judging positions, replaying games from memory, playing positions out, drilling studies. */
 const WRITES: [string, RegExp][] = [
   ["POST", /^\/api\/cards\/\d+\/(answer|rate)$/],
   ["PATCH", /^\/api\/cards\/\d+$/],
   ["POST", /^\/api\/cards$/],
   ["POST", /^\/api\/games\/\d+\/guess$/],
+  ["POST", /^\/api\/games\/\d+\/recall$/],
+  ["POST", /^\/api\/judge$/],
   ["POST", /^\/api\/analyze-position$/],
   ["POST", /^\/api\/threat$/],
   ["POST", /^\/api\/tsume\/\d+\/result$/],

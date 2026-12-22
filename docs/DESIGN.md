@@ -245,6 +245,13 @@ Each feature gets a short plan here before it is built. The plan stays afterward
   - Stats counts how many of my mistakes were missed threats, next to the kinds of move.
 - **Tests.** An API test analyses a game where ☗ ignores the ☖ bishop's threat on 8八 (1六歩?? △8八角成). It checks the stored threat, the missed-threat tag in the game detail, the card's threat text and the stats count.
 
+### Judging positions and replaying from memory
+
+- **Judge** (`server/judge.ts`, `views/Judge.vue`). `GET /api/judge` gives a position without its evaluation; the answer comes only with `POST /api/judge`. Five bands of winning chance (split at 20, 40, 60 and 80%) from the user's side. The band is drawn first and then a position in it, from 40 random games, since otherwise "about even" would be right most of the time. Positions before move 16 aren't asked. Only the first judgement of a position counts. Bias is the mean of guess minus actual, mentioned only after 10 judgements.
+- **Shown with the answer:** the material count, because it is a fact. Piece activity and king safety are named but not scored: nothing here measures them.
+- **Recall** (`server/recall.ts`, `views/Recall.vue`). The comparison runs in the page; the server stores how many moves were asked and which were forgotten (a wrong try, a hint and "show" all count).
+- Both are in backups (`judgements`, `recalls`) and allowed from a phone.
+
 ### Redesign: ink, paper and one red
 
 The first design was a dark brown and gold theme with a row of eight tabs. It hid most practice modes behind buttons on other pages, opened on a wall of numbers, and let the wooden board disappear into brown chrome.

@@ -47,6 +47,8 @@
     <Puzzles v-else-if="route.name === 'puzzles'" />
     <Practice v-else-if="route.name === 'practice'" :key="route.query.toString()" />
     <Guess v-else-if="route.name === 'guess'" :key="route.query.toString()" />
+    <Judge v-else-if="route.name === 'judge'" />
+    <Recall v-else-if="route.name === 'recall'" :key="route.query.toString()" />
     <Notebooks v-else-if="route.name === 'notes'" />
     <Settings v-else-if="route.name === 'settings'" />
     <div v-else class="page"><div class="empty">Page not found. <a href="#/">Home</a></div></div>
@@ -80,6 +82,8 @@ import Player from "./views/Player.vue";
 import Notebooks from "./views/Notebooks.vue";
 import Practice from "./views/Practice.vue";
 import Guess from "./views/Guess.vue";
+import Judge from "./views/Judge.vue";
+import Recall from "./views/Recall.vue";
 import Puzzles from "./views/Puzzles.vue";
 import Repertoire from "./views/Repertoire.vue";
 import Settings from "./views/Settings.vue";
@@ -104,6 +108,8 @@ const groups: { title: string; items: NavItem[] }[] = [
       { name: "review", glyph: "復", label: "Mistake cards", tab: true },
       { name: "puzzles", glyph: "詰", label: "Mates" },
       { name: "repertoire", glyph: "定", label: "Opening drill" },
+      { name: "judge", glyph: "形", label: "Judge positions" },
+      { name: "recall", glyph: "憶", label: "From memory" },
     ],
   },
   {
@@ -148,6 +154,7 @@ const shortcuts = [
   { title: "Study board", keys: [["← →", "Previous / next move"], ["Home End", "Start / end of the line"], ["f", "Flip the board"]] },
   { title: "Review", keys: [["1 2 3 4", "Again / Hard / Good / Easy"], ["Space Enter", "The suggested grade"]] },
   { title: "Guess the move", keys: [["→ Enter", "Next move"], ["s", "Skip this move"], ["Backspace", "Take the last guess back"]] },
+  { title: "Judge positions", keys: [["1 … 5", "Clearly worse … clearly better"], ["→ Enter", "Next position"]] },
 ];
 // Global keys, ignored while typing in a field.
 function onGlobalKey(e: KeyboardEvent) {

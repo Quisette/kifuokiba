@@ -112,6 +112,23 @@ export function mergeBackup(lib: Library, backupPath: string): RestoreResult {
       });
     }
 
+    // Practice results; a position judged here already keeps its own judgement.
+    db.tx(() => {
+      if (tables.has("judgements")) {
+        for (const j of src.all<{ game_id: number; ply: number; at: number; guess: number; actual: number }>("SELECT * FROM judgements")) {
+          const gid = gameMap.get(j.game_id);
+          if (gid) db.run("INSERT OR IGNORE INTO judgements (game_id, ply, at, guess, actual) VALUES (?,?,?,?,?)", gid, j.ply, j.at, j.guess, j.actual);
+        }
+      }
+      if (tables.has("recalls")) {
+        for (const r of src.all<{ game_id: number; at: number; side: string; asked: number; missed: string }>("SELECT * FROM recalls ORDER BY id")) {
+          const gid = gameMap.get(r.game_id);
+          if (!gid || db.get("SELECT 1 FROM recalls WHERE game_id = ? AND at = ?", gid, r.at)) continue;
+          db.run("INSERT INTO recalls (game_id, at, side, asked, missed) VALUES (?,?,?,?,?)", gid, r.at, r.side, r.asked, r.missed);
+        }
+      }
+    });
+
     // Saved studies, before pages so embedded ones can be re-pointed. One with the
     // same title, start and tree already here is the same study.
     const studyMap = new Map<number, number>();

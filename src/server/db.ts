@@ -147,6 +147,25 @@ CREATE TABLE IF NOT EXISTS auto_tags (
   PRIMARY KEY (game_id, name, side)
 );
 CREATE INDEX IF NOT EXISTS auto_tags_name ON auto_tags(name);
+-- 形勢判断 practice: bands 0 (clearly worse) to 4 (clearly better), see judge.ts.
+CREATE TABLE IF NOT EXISTS judgements (
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  ply INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  guess INTEGER NOT NULL,
+  actual INTEGER NOT NULL,
+  PRIMARY KEY (game_id, ply)
+);
+-- Games replayed from memory; missed is a comma-separated list of plies.
+CREATE TABLE IF NOT EXISTS recalls (
+  id INTEGER PRIMARY KEY,
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL,
+  side TEXT NOT NULL,
+  asked INTEGER NOT NULL,
+  missed TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS recalls_game ON recalls(game_id);
 CREATE TABLE IF NOT EXISTS studies (
   id INTEGER PRIMARY KEY,
   title TEXT NOT NULL,

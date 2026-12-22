@@ -476,6 +476,48 @@ try {
   await page.waitForTimeout(200);
   check((await page.textContent(".status")).includes("1 of 1 matched"), "→ moves on, to the end of a short game");
 
+  // The same game from memory: a wrong move first, then the right one, then the rest shown.
+  await page.goto(base + "/#/recall");
+  await page.waitForSelector(".games li");
+  await shot("08c-recall-list");
+  await page.goto(base + `/#/recall?game=${recordedId}`);
+  await page.waitForSelector(".board.operation", { state: "attached" });
+  await page.waitForTimeout(400);
+  await clickSquare(2, 7);
+  await clickSquare(2, 6);
+  await page.waitForFunction(() => document.querySelector(".status")?.textContent?.includes("Try again"));
+  check(true, "a move that wasn't played is refused");
+  await clickSquare(7, 7);
+  await clickSquare(7, 6);
+  await page.waitForFunction(() => !document.querySelector(".status")?.textContent?.includes("Try again"));
+  while (await page.locator("text=Show the move").count()) await page.click("text=Show the move");
+  await page.waitForSelector("text=The first one forgotten was move 1.");
+  check((await api("GET", `/api/games/${recordedId}/recall`))[0]?.missed[0] === 1, "what was forgotten is saved");
+  await shot("08d-recall");
+
+  // Judge a position: the answer shows only after judging.
+  // The other games here are too short to ask about, so one of 24 moves is added for this.
+  const longMoves = Array.from({ length: 24 }, (_, i) => ["2h3h", "8b7b", "3h2h", "7b8b"][i % 4]).join(" ");
+  const longRec = Rec2.newByUSI(`position startpos moves ${longMoves}`);
+  longRec.metadata.setStandardMetadata(Key2.BLACK_NAME, "Q");
+  longRec.metadata.setStandardMetadata(Key2.WHITE_NAME, "judge demo");
+  const longId = (await api("POST", "/api/import", { text: exportKIF(longRec) })).results[0].id;
+  await api("POST", "/api/analysis", { ids: [longId] });
+  for (let i = 0; i < 100 && (await api("GET", `/api/games/${longId}`)).analysis_status !== "done"; i++) await page.waitForTimeout(100);
+  await page.goto(base + "/#/judge");
+  await page.waitForSelector(".band");
+  check((await page.locator(".answer").count()) === 0, "the evaluation is hidden until I judge");
+  await page.keyboard.press("3");
+  await page.waitForSelector(".answer .verdict");
+  check((await page.locator(".band.actual").count()) === 1 && (await page.locator(".band.guess").count()) === 1, "judging shows my answer and the engine's");
+  await shot("08e-judge");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.waitForTimeout(300);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "judging fits a phone");
+  await shot("08f-judge-phone");
+  await api("DELETE", `/api/games/${longId}`);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
   // Play the opening position out against the engine: ☗7六歩, and the engine answers.
   await page.goto(base + "/#/practice?sfen=" + encodeURIComponent("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1"));
   await page.waitForSelector(".board.operation", { state: "attached" });
