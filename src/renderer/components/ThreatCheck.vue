@@ -1,16 +1,16 @@
 <template>
   <div class="threat">
-    <button type="button" class="btn small" :disabled="busy" title="What would the opponent play if it were their move? Shows mate threats (詰めろ) too." @click="ask">
-      {{ busy ? "Looking…" : "狙い Threat?" }}
+    <button type="button" class="btn small" :disabled="busy" :title="$t('threatCheck.whatWouldTheOpponentPlay')" @click="ask">
+      {{ busy ? $t("threatCheck.looking") : $t("threatCheck.threat") }}
     </button>
     <div v-if="result" class="threat-result" role="status">
-      <template v-if="result.status === 'check'">In check: there is no passing here.</template>
+      <template v-if="result.status === 'check'">{{ $t("threatCheck.inCheckThereIsNo") }}</template>
       <template v-else>
         <div>
-          If {{ mover }} passes: <b class="serif">{{ result.text || "—" }}</b><span class="muted"> · {{ evalText(result.score, result.mateScore) }}</span>
+          {{ $t("threatCheck.ifPasses", { mover }) }} <b class="serif">{{ result.text || "—" }}</b><span class="muted"> · {{ evalText(result.score, result.mateScore) }}</span>
         </div>
         <div v-if="result.mate" class="mate"><b>詰めろ</b> · {{ result.mate.moves.length }}手詰 <span class="serif">{{ result.mate.text }}</span></div>
-        <div v-else class="muted small">No mate threat found.</div>
+        <div v-else class="muted small">{{ $t("threatCheck.noMateThreatFound") }}</div>
       </template>
     </div>
   </div>

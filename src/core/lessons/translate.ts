@@ -2,10 +2,10 @@
 // the order eachText visits them, with a mark of the English they were made from:
 // after changing a lesson, the tests ask for its translations to be gone over.
 import type { Chapter, Lesson, Step } from "../lesson.js";
+import type { Lang } from "../lang.js";
 import ja from "./ja.json" with { type: "json" };
 import zh from "./zh.json" with { type: "json" };
 
-export type Lang = "ja" | "en" | "zh";
 type Texts = { chapters: Record<string, string>; lessons: Record<string, { of: string; text: string[] }> };
 const TEXTS: Record<Exclude<Lang, "en">, Texts> = { ja, zh };
 

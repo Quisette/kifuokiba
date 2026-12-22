@@ -1,38 +1,42 @@
 <template>
   <div class="app">
   <aside class="sidebar" :class="{ open: moreOpen }">
-    <a href="#/" class="brand" aria-label="棋譜帖 Kifu Study, home">
+    <a href="#/" class="brand" :aria-label="$t('app.kifuStudyHome')">
       <span class="koma-logo" aria-hidden="true">譜</span>
       <span class="word">棋譜帖</span>
     </a>
-    <nav aria-label="Main">
+    <nav :aria-label="$t('app.main')">
       <div v-for="g in nav" :key="g.title" class="group">
         <div v-if="g.title" class="gtitle">{{ g.title }}</div>
         <a v-for="n in g.items" :key="n.name" :href="`#/${n.name}`" :class="{ on: active === n.name, tab: n.tab }" :aria-current="active === n.name ? 'page' : undefined" :title="n.label" @click="moreOpen = false">
-          <span class="glyph" lang="ja" aria-hidden="true">{{ n.glyph }}</span>
+          <Icon :name="n.icon" />
           <span class="label">{{ n.label }}</span>
-          <span v-if="n.name === 'review' && due > 0" class="count" :title="`${due} due`">{{ due }}</span>
+          <span v-if="n.name === 'review' && due > 0" class="count" :title="$t('app.due', { due })">{{ due }}</span>
         </a>
       </div>
+      <LangPicker v-if="moreOpen" class="phone-lang" />
       <button type="button" class="more tab" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">
-        <span class="glyph" aria-hidden="true">他</span>
-        <span class="label">More</span>
+        <Icon name="menu" />
+        <span class="label">{{ $t("common.more") }}</span>
       </button>
     </nav>
     <div class="foot">
       <a v-if="live.analysis?.running" href="#/library?analysed=no" class="engine" :title="live.analysis.engineName">
         <span class="pulse"></span>
         <span class="label">
-          <template v-if="live.analysis.current?.verifying">Checking {{ live.analysis.current.verifying.done + 1 }}/{{ live.analysis.current.verifying.total }}</template>
-          <template v-else>Analysing {{ live.analysis.current ? `${live.analysis.current.ply}/${live.analysis.current.total}` : "" }}</template>
-          <span class="muted"> · {{ live.analysis.queued.length }} queued</span>
+          <template v-if="live.analysis.current?.verifying">{{ $t("app.checking", { done: live.analysis.current.verifying.done + 1, total: live.analysis.current.verifying.total }) }}</template>
+          <template v-else>{{ $t("app.analysing", { current: live.analysis.current ? `${live.analysis.current.ply}/${live.analysis.current.total}` : "" }) }}</template>
+          <span class="muted"> {{ $t("app.queued", { queued: live.analysis.queued.length }) }}</span>
         </span>
       </a>
-      <span v-else-if="live.analysis?.error" class="engine err" :title="live.analysis.error"><span class="label">Engine error</span></span>
-      <button type="button" class="help-btn" title="Keyboard shortcuts (?)" @click="helpDialog?.showModal()"><span class="glyph" aria-hidden="true">?</span><span class="label">Shortcuts</span></button>
+      <span v-else-if="live.analysis?.error" class="engine err" :title="live.analysis.error"><span class="label">{{ $t("app.engineError") }}</span></span>
+      <button type="button" class="help-btn" :title="$t('app.keyboardShortcuts')" @click="helpDialog?.showModal()"><Icon name="keyboard" /><span class="label">{{ $t("app.shortcuts") }}</span></button>
+      <LangPicker class="label" />
     </div>
   </aside>
-  <main>
+  <!-- Keyed, so a new language redraws the page and asks the server for its texts again.
+       A lesson keeps its place instead: all its texts are here already. -->
+  <main :key="route.name === 'lesson' ? '' : lang">
     <Today v-if="route.name === 'home'" />
     <Library v-else-if="route.name === 'library'" />
     <Game v-else-if="route.name === 'game'" :key="route.params[0]" :id="Number(route.params[0])" />
@@ -54,23 +58,26 @@
     <Recall v-else-if="route.name === 'recall'" :key="route.query.toString()" />
     <Notebooks v-else-if="route.name === 'notes'" />
     <Settings v-else-if="route.name === 'settings'" />
-    <div v-else class="page"><div class="empty">Page not found. <a href="#/">Home</a></div></div>
+    <div v-else class="page"><div class="empty">{{ $t("app.pageNotFound") }} <a href="#/">{{ $t("app.home") }}</a></div></div>
   </main>
   </div>
   <div v-if="live.toast" class="toast" role="status">{{ live.toast }}</div>
   <dialog ref="helpDialog" class="help float" aria-labelledby="help-title" @click.self="helpDialog?.close()">
-    <h2 id="help-title" >Keyboard shortcuts</h2>
+    <h2 id="help-title" >{{ $t("app.keyboardShortcuts2") }}</h2>
     <div v-for="g in shortcuts" :key="g.title" class="help-group">
       <div class="cap">{{ g.title }}</div>
       <div v-for="[k, what] in g.keys" :key="k" class="help-row"><kbd>{{ k }}</kbd><span>{{ what }}</span></div>
     </div>
-    <button type="button" class="btn small" @click="helpDialog?.close()">Close</button>
+    <button type="button" class="btn small" @click="helpDialog?.close()">{{ $t("app.close") }}</button>
   </dialog>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { route } from "./router";
+import LangPicker from "./components/LangPicker.vue";
+import Icon from "./components/Icon.vue";
+import type { IconName } from "./icons";
 import { api, live, toast } from "./api";
 import Today from "./views/Today.vue";
 import Library from "./views/Library.vue";
@@ -93,44 +100,47 @@ import Recall from "./views/Recall.vue";
 import Puzzles from "./views/Puzzles.vue";
 import Repertoire from "./views/Repertoire.vue";
 import Settings from "./views/Settings.vue";
+import { lang, t } from "./lang";
 
 // On a phone (phone access), notes and settings can't be changed, so they're left out.
 const remote = !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
-// Each item's icon is one kanji, like a piece. `tab` items make the bottom bar on phones.
-type NavItem = { name: string; glyph: string; label: string; tab?: boolean };
-const groups: { title: string; items: NavItem[] }[] = [
-  { title: "", items: [{ name: "home", glyph: "今", label: "Today", tab: true }] },
+// `tab` items make the bottom bar on phones.
+type NavItem = { name: string; icon: IconName; label: string; tab?: boolean };
+const groups = computed<{ title: string; items: NavItem[] }[]>(() => [
+  { title: "", items: [{ name: "home", icon: "today", label: t("app.today"), tab: true }] },
   {
-    title: "Games",
+    title: t("common.gamesNav"),
     items: [
-      { name: "library", glyph: "譜", label: "Library", tab: true },
-      { name: "explorer", glyph: "樹", label: "Openings" },
-      { name: "stats", glyph: "計", label: "Stats" },
+      { name: "library", icon: "library_books", label: t("common.library"), tab: true },
+      { name: "explorer", icon: "account_tree", label: t("common.openings") },
+      { name: "stats", icon: "bar_chart", label: t("common.stats") },
     ],
   },
   {
-    title: "Practice",
+    title: t("app.practice"),
     items: [
-      { name: "review", glyph: "復", label: "Mistake cards", tab: true },
-      { name: "puzzles", glyph: "詰", label: "Mates" },
-      { name: "repertoire", glyph: "定", label: "Opening drill" },
-      { name: "judge", glyph: "形", label: "Judge positions" },
-      { name: "recall", glyph: "憶", label: "From memory" },
+      { name: "review", icon: "style", label: t("common.mistakeCards"), tab: true },
+      { name: "puzzles", icon: "extension", label: t("common.mates") },
+      { name: "repertoire", icon: "route", label: t("common.openingDrill") },
+      { name: "judge", icon: "balance", label: t("common.judgePositions") },
+      { name: "recall", icon: "psychology", label: t("app.fromMemory") },
     ],
   },
   {
-    title: "Study",
+    title: t("app.study"),
     items: [
-      { name: "learn", glyph: "入", label: "Learn" },
-      { name: "board", glyph: "検", label: "Study board", tab: true },
-      { name: "notes", glyph: "帖", label: "Notebooks" },
+      { name: "learn", icon: "school", label: t("common.learn") },
+      { name: "board", icon: "grid_on", label: t("common.studyBoard"), tab: true },
+      { name: "notes", icon: "auto_stories", label: t("common.notebooks") },
     ],
   },
-  { title: "", items: [{ name: "settings", glyph: "設", label: "Settings" }] },
-];
-const nav = groups
+  { title: "", items: [{ name: "settings", icon: "settings", label: t("common.settings") }] },
+]);
+const nav = computed(() =>
+  groups.value
   .map((g) => ({ ...g, items: g.items.filter((n) => !remote || (n.name !== "notes" && n.name !== "settings")) }))
-  .filter((g) => g.items.length);
+  .filter((g) => g.items.length),
+);
 // Pages without their own entry light up the one they belong to.
 const PARENT: Record<string, string> = { game: "library", record: "library", guess: "library", player: "stats", practice: "puzzles", drill: "board", lesson: "learn", joseki: "learn" };
 const active = computed(() => PARENT[route.name] ?? route.name);
@@ -147,22 +157,22 @@ async function refreshDue() {
 onMounted(refreshDue);
 
 const helpDialog = ref<HTMLDialogElement | null>(null);
-const shortcuts = [
-  { title: "Anywhere", keys: [["?", "This list"], ["/", "Search the library"], ["Ctrl/⌘ V", "Import a copied kifu and open it"]] },
+const shortcuts = computed(() => [
+  { title: t("app.anywhere"), keys: [["?", t("app.thisList")], ["/", t("app.searchTheLibrary")], ["Ctrl/⌘ V", t("app.importACopiedKifuAnd")]] },
   {
-    title: "Game",
+    title: t("common.game"),
     keys: [
-      ["← →", "Previous / next move"],
-      ["Home End", "Start / end of the game"],
-      ["[ ]", "Previous / next mistake"],
-      ["f", "Flip the board"],
+      ["← →", t("app.previousNextMove")],
+      ["Home End", t("app.startEndOfTheGame")],
+      ["[ ]", t("app.previousNextMistake")],
+      ["f", t("app.flipTheBoard")],
     ],
   },
-  { title: "Study board", keys: [["← →", "Previous / next move"], ["Home End", "Start / end of the line"], ["f", "Flip the board"]] },
-  { title: "Review", keys: [["1 2 3 4", "Again / Hard / Good / Easy"], ["Space Enter", "The suggested grade"]] },
-  { title: "Guess the move", keys: [["→ Enter", "Next move"], ["s", "Skip this move"], ["Backspace", "Take the last guess back"]] },
-  { title: "Judge positions", keys: [["1 … 5", "Clearly worse … clearly better"], ["→ Enter", "Next position"]] },
-];
+  { title: t("common.studyBoard"), keys: [["← →", t("app.previousNextMove")], ["Home End", t("app.startEndOfTheLine")], ["f", t("app.flipTheBoard")]] },
+  { title: t("app.review"), keys: [["1 2 3 4", t("app.againHardGoodEasy")], ["Space Enter", t("app.theSuggestedGrade")]] },
+  { title: t("common.guessTheMove"), keys: [["→ Enter", t("app.nextMove")], ["s", t("app.skipThisMove")], ["Backspace", t("app.takeTheLastGuessBack")]] },
+  { title: t("common.judgePositions"), keys: [["1 … 5", t("app.clearlyWorseClearlyBetter")], ["→ Enter", t("app.nextPosition")]] },
+]);
 // Global keys, ignored while typing in a field.
 function onGlobalKey(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null;
@@ -181,8 +191,8 @@ function onGlobalKey(e: KeyboardEvent) {
 // Ctrl/⌘+V outside a text field: a copied kifu (KIF, KI2, CSA, SFEN/USI) is imported and opened.
 const KIFU_HINT = /手合割|先手：|^\s*1\s+\S+[（(]|^\s*[▲☗]|^V2|^PI|^[+-]\d{4}[A-Z]{2}|^position\s|^sfen\s|^[1-9lnsgkrbp+/]{17,}\s[bw]\s/im;
 async function onGlobalPaste(e: ClipboardEvent) {
-  const t = e.target as HTMLElement | null;
-  if (remote || (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable))) return;
+  const target = e.target as HTMLElement | null;
+  if (remote || (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable))) return;
   const text = e.clipboardData?.getData("text") ?? "";
   if (text.trim().length < 8 || !KIFU_HINT.test(text)) return;
   e.preventDefault();
@@ -190,18 +200,18 @@ async function onGlobalPaste(e: ClipboardEvent) {
     const r = await api.post<{ results: { status: string; id: number }[] }>("/api/import", { text });
     const ok = r.results.filter((x) => x.status !== "error");
     const first = ok[0];
-    if (!first) return toast("That doesn't look like a kifu.");
+    if (!first) return toast(t("app.thatDoesntLookLikeA"));
     live.libraryVersion++;
     if (r.results.length > 1) {
       // Several games: show them in the library rather than opening one.
       const added = ok.filter((x) => x.status === "added").length;
       const dups = ok.length - added;
       const failed = r.results.length - ok.length;
-      toast(`Imported ${added} game${added === 1 ? "" : "s"}${dups ? `, ${dups} already there` : ""}${failed ? `, ${failed} unreadable` : ""}.`);
+      toast(t("app.importedGame", { dups: dups ? t("app.alreadyThere", { dups }) : "", failed: failed ? t("app.unreadable", { failed }) : "", added }, added));
       location.hash = "#/library";
       return;
     }
-    toast(first.status === "added" ? "Imported the kifu from the clipboard." : "Already in the library; opening it.");
+    toast(first.status === "added" ? t("app.importedTheKifuFromThe") : t("app.alreadyInTheLibraryOpening"));
     location.hash = `#/game/${first.id}`;
   } catch (err) {
     toast(String(err));
@@ -298,12 +308,16 @@ nav a:hover,
 .help-btn:hover {
   background: var(--line-soft);
 }
-.glyph {
+nav .icon,
+.help-btn .icon {
   width: 24px;
-  flex: none;
-  text-align: center;
-  font-size: 18px;
-  font-weight: 700;
+  height: 24px;
+}
+.foot .langs {
+  margin: 10px 4px 0;
+}
+.phone-lang {
+  display: none;
 }
 nav a.on {
   background: var(--select);
@@ -355,7 +369,7 @@ nav a.on {
     opacity: 0.25;
   }
 }
-/* Narrow windows: the kanji alone. */
+/* Narrow windows: the icons alone. */
 @media (max-width: 1100px) and (min-width: 701px) {
   .app {
     grid-template-columns: 64px minmax(0, 1fr);
@@ -445,6 +459,12 @@ nav a.on {
   }
   .sidebar.open nav a {
     display: flex;
+  }
+  .phone-lang {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: center;
+    padding: 6px 0;
   }
 }
 .help {

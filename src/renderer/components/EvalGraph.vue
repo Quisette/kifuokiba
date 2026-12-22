@@ -5,7 +5,7 @@
       :viewBox="`0 0 ${W} ${H}`"
       preserveAspectRatio="none"
       role="img"
-      :aria-label="`Evaluation graph over ${plies.length - 1} moves; click to jump`"
+      :aria-label="$t('evalGraph.evaluationGraphOverMovesClick', { plies: plies.length - 1 })"
       @click="onClick"
       @mousemove="onHover"
       @mouseleave="hover = null"
@@ -64,7 +64,7 @@
         :class="'l' + m.level"
         :style="{ left: (m.ply / maxPly) * 100 + '%', top: (y(m.ply) / H) * 100 + '%' }"
         :title="`${m.ply}手 ${m.text} ${m.label}`"
-        :aria-label="`Jump to move ${m.ply}, ${m.label}`"
+        :aria-label="$t('evalGraph.jumpToMove', { ply: m.ply, label: m.label })"
         @click.stop="emit('jump', m.ply)"
       ></button>
     </div>
@@ -90,6 +90,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "../lang";
 import { computed, ref } from "vue";
 import { Ply, evalText, winRate } from "../api";
 
@@ -161,7 +162,7 @@ const times = computed(() => {
   return { max, bars };
 });
 const markers = computed(() =>
-  props.plies.filter((p) => p.level >= 2 || p.missed).map((p) => ({ ...p, level: p.missed ? 4 : p.level, label: p.missed ? (p.missed === "mate" ? "詰み逃し" : "勝ち逃し") : p.label })),
+  props.plies.filter((p) => p.level >= 2 || p.missed).map((p) => ({ ...p, level: p.missed ? 4 : p.level, label: p.missed ? (p.missed === "mate" ? t("common.missedMate") : t("common.missedWin")) : p.label })),
 );
 
 function plyAt(ev: MouseEvent) {

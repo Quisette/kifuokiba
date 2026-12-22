@@ -6,8 +6,9 @@ Everything stays on your machine, in one SQLite file.
 
 ## What it does
 
+- **Languages.** Japanese by default, with Traditional Chinese (中文) and English a click away, on every page.
 - **Today.** Opens on a position to solve: your next due card on a live board, and playing a move answers it. Beside it are the day's to-do list (due cards, losses not looked back at, mates you missed, weak opening positions), your last twenty results as ○ and ●, and what stands out in your stats. Below are recent games with their eval curves.
-- **Learn (入門).** A course for people new to shogi, in chapters: how the pieces move, the rules, basic mates, tactics, castles and first openings, how to read a game record, how to weigh up a position, and how to take castles apart. Each lesson alternates a few lines of text with something to do on the board. A wrong move gets the reason, there are hints, and every move that does the job counts. Your place in each lesson is kept, and it is part of the backup. A right answer moves on by itself, with no button to press. In Japanese, with English and Traditional Chinese (中文) a click away.
+- **Learn (入門).** A course for people new to shogi, in chapters: how the pieces move, the rules, basic mates, tactics, castles and first openings, how to read a game record, how to weigh up a position, and how to take castles apart. Each lesson alternates a few lines of text with something to do on the board. A wrong move gets the reason, there are hints, and every move that does the job counts. Your place in each lesson is kept, and it is part of the backup. A right answer moves on by itself, with no button to press.
 - **Opening lines (定跡).** 204 openings with their variations, to browse on the study board or drill from memory: Yagura, bishop exchange, side pawn, double wing attack, every ranging rook, Anaguma and the Fujii system, double ranging rook, unusual first moves, handicap games and lines from Edo-period books. Some also have lines from positions later in the game. The moves were read from [将棋大図書館](https://www.shogilounge.com/) and [将棋・序盤のStrategy](https://ameblo.jp/shogi-strategy/), and each opening links to its pages. The reasons for the moves are shown on the study board and after each answer in a drill; they are in Traditional Chinese, written for this app with those pages as reference. No engine has checked the lines.
 - **Library.** Import KIF, KIFU, KI2, CSA, JKF, SFEN or USI by drag-drop, file picker or paste; Ctrl/⌘+V on any page imports a copied kifu and opens it. Several games pasted at once, or in one file (KIF/KI2 one after another, CSA separated by `/`, one SFEN/USI per line), are imported one by one. Shift_JIS and UTF-8 are detected automatically, and duplicates are skipped.
   - **Lishogi:** set your username in Settings and press "Fetch from Lishogi". Later fetches only ask for new games.
@@ -118,13 +119,14 @@ npm run e2e        # builds, starts the server, drives every screen in Chromium,
 
 The mock engine only counts material and looks one capture ahead. It proves the plumbing works, not the quality of the analysis.
 
-`tools/selfplay.ts` makes demo games by engine self-play. `npx tsx tools/demo.ts <dataDir>` builds a 40-game demo library with made-up evals, and `node test/e2e/shots.mjs <dataDir> <outDir> [light|dark] [width]` takes screenshots of it, for judging designs. `npx tsx tools/perf.ts 5000` loads 5000 synthetic games and times the heavy endpoints.
+`tools/selfplay.ts` makes demo games by engine self-play. `npx tsx tools/demo.ts <dataDir>` builds a 40-game demo library with made-up evals, and `node test/e2e/shots.mjs <dataDir> <outDir> [light|dark] [width]` (`SHOTS_LANG=ja|en|zh`) takes screenshots of it, for judging designs. `npx tsx tools/perf.ts 5000` loads 5000 synthetic games and times the heavy endpoints.
 
 ## Layout
 
 ```
 src/core/lessons/  the course: chapters of lessons as plain data, every position and answer proved by test/lessons.test.ts
 src/core/joseki/   opening lines: moves with the page each came from, and the reasons for them; test/joseki.test.ts replays them all
+src/locales/    the app's texts in Japanese, Traditional Chinese and English
 src/core/       record import/export, notation, move trees, summaries, grading, SM-2/FSRS, classifier (shared, no I/O)
 src/server/     SQLite store, library, analysis queue, USI engine client, cards, stats, HTTP API
 src/electron/   Electron shell: starts the server and opens a window
@@ -136,4 +138,4 @@ For the architecture and the roadmap, see [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Licenses
 
-The app itself is MIT. Code and images from ShogiHome, HiraganaSuisho and sylwi-kifu-vue are MIT; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The app itself is MIT. Code and images from ShogiHome, HiraganaSuisho and sylwi-kifu-vue are MIT; the icons are Google's Material Symbols (Apache-2.0); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

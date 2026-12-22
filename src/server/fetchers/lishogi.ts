@@ -4,6 +4,7 @@
 // Field names follow Lishogi's export (a Lichess fork): players.sente / players.gote,
 // winner "sente" | "gote", moves as space-separated USI. Older or differently shaped
 // payloads using black/white are accepted too.
+import { t } from "../lang.js";
 import { Color, InitialPositionSFEN, Record, RecordMetadataKey, SpecialMoveType, exportKIF } from "tsshogi";
 
 export type LishogiPlayer = { user?: { name?: string; id?: string }; name?: string; rating?: number; aiLevel?: number };
@@ -41,9 +42,9 @@ export async function fetchLishogiGames(
   if (opts.since) params.set("since", String(opts.since));
   const url = `${opts.base ?? LISHOGI_BASE}/api/games/user/${encodeURIComponent(username)}?${params}`;
   const res = await f(url, { headers: { Accept: "application/x-ndjson" } });
-  if (res.status === 404) throw new Error(`Lishogi has no user "${username}"`);
-  if (res.status === 429) throw new Error("Lishogi is rate limiting requests; try again in a minute");
-  if (!res.ok) throw new Error(`Lishogi returned HTTP ${res.status}`);
+  if (res.status === 404) throw new Error(t("server.lishogiHasNoUser", { username }));
+  if (res.status === 429) throw new Error(t("server.lishogiIsRateLimitingRequests"));
+  if (!res.ok) throw new Error(t("server.lishogiReturnedHttp", { status: res.status }));
   const body = await res.text();
   return body
     .split("\n")

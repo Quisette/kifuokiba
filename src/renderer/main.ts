@@ -7,6 +7,7 @@ import "@fontsource/zen-kaku-gothic-new/900.css";
 import "./styles.css";
 import { connectEvents } from "./api";
 import "./theme";
+import { i18n } from "./lang";
 
 connectEvents();
-createApp(App).mount("#app");
+createApp(App).use(i18n).mount("#app");

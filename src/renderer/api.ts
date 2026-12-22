@@ -1,9 +1,10 @@
 import { reactive } from "vue";
+import { lang } from "./lang";
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, {
     method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    headers: { "X-Kifu-Lang": lang.value, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));

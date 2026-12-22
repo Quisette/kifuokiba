@@ -16,6 +16,7 @@ import { Drill, DrillSide } from "./drill.js";
 import { Lessons } from "./lessons.js";
 import { reviewNote } from "./review-note.js";
 import { weeklyNote } from "./weekly.js";
+import { langOf, t, withLang } from "./lang.js";
 import { prepNote } from "./prep.js";
 import { Tagger, TaggerSettings } from "./tagger.js";
 import { SecondOpinion } from "./compare.js";
@@ -69,6 +70,7 @@ type Handler = (req: http.IncomingMessage, url: URL, params: string[], body: unk
 /** Annotation symbols a move can carry ("" clears it). */
 export const MOVE_MARKS = ["", "!!", "!", "!?", "?!", "?", "??"];
 
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 class HttpError extends Error {
   constructor(
     readonly status: number,
@@ -147,7 +149,7 @@ export function createApp(opts: AppOptions) {
     try {
       return await books.get(lib.settings.bookPath);
     } catch (e) {
-      throw new HttpError(400, `Could not read the opening book: ${e instanceof Error ? e.message : String(e)}`);
+      throw new HttpError(400, t("server.couldNotReadTheOpening", { errorText: errorText(e) }));
     }
   };
   watcher.configure(lib.settings.watchFolders);
@@ -188,7 +190,7 @@ export function createApp(opts: AppOptions) {
   route("POST", "/api/sync/lishogi", async (_r, _u, _p, body) => {
     const b = (body ?? {}) as { username?: string; full?: boolean };
     const username = (b.username ?? lib.settings.accounts.lishogi).trim();
-    if (!username) throw new HttpError(400, "Set your Lishogi username in Settings first");
+    if (!username) throw new HttpError(400, t("server.setYourLishogiUsernameIn"));
     let r;
     try {
       r = await syncLishogi(lib, username, { fetchImpl: opts.fetchImpl, base: opts.lishogiBase, full: b.full });
@@ -207,7 +209,7 @@ export function createApp(opts: AppOptions) {
   // ---- bioshogi tags
   route("GET", "/api/tagger", () => tagger.status());
   route("POST", "/api/tagger/run", (_r, _u, _p, body) => {
-    if (!lib.settings.bioshogi.enabled) throw new HttpError(400, "bioshogi tags are off. Turn them on in Settings.");
+    if (!lib.settings.bioshogi.enabled) throw new HttpError(400, t("server.bioshogiTagsAreOffTurn"));
     tagger.run({ redo: !!(body as { redo?: boolean } | undefined)?.redo });
     return tagger.status();
   });
@@ -218,7 +220,7 @@ export function createApp(opts: AppOptions) {
   route("GET", "/api/facets", () => lib.facets());
   route("GET", "/api/games/:id", (_r, _u, p) => {
     const g = lib.getGame(id(p));
-    if (!g) throw new HttpError(404, "game not found");
+    if (!g) throw new HttpError(404, t("server.gameNotFound"));
     return g;
   });
   route("PATCH", "/api/games/:id", (_r, _u, p, body) => {
@@ -352,7 +354,7 @@ export function createApp(opts: AppOptions) {
   route("POST", "/api/book/test", async (_r, _u, _p, body) => {
     try {
       const book = await OpeningBook.load(String((body as { path?: string }).path ?? ""));
-      if (!book.size) return { ok: false, error: "No book positions in this file. It must be a YaneuraOu .db book, unpacked." };
+      if (!book.size) return { ok: false, error: t("server.noBookPositionsInThis") };
       return { ok: true, positions: book.size, exact: book.exactSize, onDisk: book.onDisk, first: book.choices(InitialPositionSFEN.STANDARD).slice(0, 3).map((m) => moveText(InitialPositionSFEN.STANDARD, m.usi)) };
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -391,8 +393,8 @@ export function createApp(opts: AppOptions) {
     }
   });
   route("POST", "/api/games/:id/compare", (_r, _u, p) => {
-    if (!secondOpinion.configured) throw new HttpError(400, "No second engine set. Add one in Settings.");
-    if (!lib.db.get("SELECT 1 FROM games WHERE id = ?", id(p))) throw new HttpError(404, "game not found");
+    if (!secondOpinion.configured) throw new HttpError(400, t("server.noSecondEngineSetAdd"));
+    if (!lib.db.get("SELECT 1 FROM games WHERE id = ?", id(p))) throw new HttpError(404, t("server.gameNotFound"));
     return secondOpinion.start(id(p));
   });
   route("GET", "/api/games/:id/compare", (_r, _u, p) => ({ ...secondOpinion.status(id(p)), configured: secondOpinion.configured }));
@@ -407,7 +409,7 @@ export function createApp(opts: AppOptions) {
       throw new HttpError(400, e instanceof Error ? e.message : String(e));
     }
     const n = mergeVariations(lib, id(p), tree);
-    if (n === null) throw new HttpError(404, "game not found");
+    if (n === null) throw new HttpError(404, t("server.gameNotFound"));
     return { branches: n };
   });
   route("GET", "/api/games/:id/similar", (_r, _u, p) => similarGames(lib, id(p)));
@@ -415,7 +417,7 @@ export function createApp(opts: AppOptions) {
     const book = await loadBook();
     if (!book) return { configured: false, inBook: [], leftBookAt: null, alternatives: [] };
     const plies = db.all<{ ply: number; usi: string; sfen: string }>("SELECT ply, usi, sfen FROM plies WHERE game_id = ? ORDER BY ply", id(p));
-    if (!plies.length) throw new HttpError(404, "game not found");
+    if (!plies.length) throw new HttpError(404, t("server.gameNotFound"));
     const inBook: number[] = [];
     let leftBookAt: number | null = null;
     let alternatives: { usi: string; text: string; count: number | null }[] = [];
@@ -474,26 +476,26 @@ export function createApp(opts: AppOptions) {
     const f = formats[fmt];
     if (!f) throw new HttpError(400, "unknown format");
     const r = exportGame(lib, id(p), f, url.searchParams.get("utf8") === "1");
-    if (!r) throw new HttpError(404, "game not found");
+    if (!r) throw new HttpError(404, t("server.gameNotFound"));
     return { __raw: r.data, type: "application/octet-stream", name: `game-${p[0]}${f}` };
   });
 
   route("GET", "/api/games/:id/note", (_r, url, p) => {
     const portable = url.searchParams.get("portable") === "1";
     const n = reviewNote(lib, id(p), { portable });
-    if (!n) throw new HttpError(404, "game not found");
+    if (!n) throw new HttpError(404, t("server.gameNotFound"));
     if (url.searchParams.get("download") === "1") return { __raw: Buffer.from(n.body, "utf8"), type: "text/markdown; charset=utf-8", name: `game-${p[0]}.mdx` };
     return n;
   });
   route("POST", "/api/games/:id/note", (_r, _u, p) => {
     const n = reviewNote(lib, id(p));
-    if (!n) throw new HttpError(404, "game not found");
+    if (!n) throw new HttpError(404, t("server.gameNotFound"));
     return pages.create({ title: n.title, notebook: "Game reviews", body: n.body });
   });
 
   route("POST", "/api/notes/prep", (_r, _u, _p, body) => {
     const n = prepNote(lib, String((body as { opponent?: string }).opponent ?? ""));
-    if (!n) throw new HttpError(404, "no games against that opponent");
+    if (!n) throw new HttpError(404, t("server.noGamesAgainstThatOpponent"));
     return pages.create({ title: n.title, notebook: "Opponents", body: n.body });
   });
   route("POST", "/api/notes/weekly", () => {
@@ -506,7 +508,7 @@ export function createApp(opts: AppOptions) {
   route("GET", "/api/insights", () => insightsFromStats(computeStats(lib), cards.counts()));
   route("GET", "/api/players/:name", (_r, _u, p) => {
     const prof = playerProfile(lib, decodeURIComponent(p[0]));
-    if (!prof.games.length) throw new HttpError(404, "no games against that player");
+    if (!prof.games.length) throw new HttpError(404, t("server.noGamesAgainstThatPlayer"));
     return prof;
   });
 
@@ -534,7 +536,7 @@ export function createApp(opts: AppOptions) {
   route("GET", "/api/decks", () => cards.decks());
   route("POST", "/api/decks", (_r, _u, _p, body) => {
     const b = body as { name?: string; filter?: CardFilter };
-    if (!b.name?.trim()) throw new HttpError(400, "a deck needs a name");
+    if (!b.name?.trim()) throw new HttpError(400, t("server.aDeckNeedsAName"));
     return cards.saveDeck(b.name, b.filter ?? {});
   });
   route("DELETE", "/api/decks/:id", (_r, _u, p) => {
@@ -566,7 +568,7 @@ export function createApp(opts: AppOptions) {
     const b = body as { gameId: number; ply: number; note?: string; guess?: { usi: string; loss: number | null; level: number; best?: string; pv?: string } };
     return cards.create(b.gameId, b.ply, b.note, b.guess);
   });
-  route("GET", "/api/cards/:id", (_r, _u, p) => cards.get(id(p)) ?? Promise.reject(new HttpError(404, "card not found")));
+  route("GET", "/api/cards/:id", (_r, _u, p) => cards.get(id(p)) ?? Promise.reject(new HttpError(404, t("server.cardNotFound"))));
   route("GET", "/api/cards/:id/why", (_r, _u, p) => cards.why(id(p)) ?? Promise.reject(new HttpError(404, "no such card")));
   route("POST", "/api/cards/:id/answer", (_r, _u, p, body) => cards.answer(id(p), (body as { usi: string }).usi));
   route("POST", "/api/cards/:id/rate", (_r, _u, p, body) => {
@@ -584,7 +586,7 @@ export function createApp(opts: AppOptions) {
 
   // ---- notebooks
   route("GET", "/api/studies", () => studies.list());
-  route("GET", "/api/studies/:id", (_r, _u, p) => studies.get(id(p)) ?? Promise.reject(new HttpError(404, "study not found")));
+  route("GET", "/api/studies/:id", (_r, _u, p) => studies.get(id(p)) ?? Promise.reject(new HttpError(404, t("server.studyNotFound"))));
   route("POST", "/api/studies", (_r, _u, _p, body) => {
     try {
       return studies.create(body as StudyInput);
@@ -599,7 +601,7 @@ export function createApp(opts: AppOptions) {
     } catch (e) {
       throw new HttpError(400, e instanceof Error ? e.message : String(e));
     }
-    return s ?? Promise.reject(new HttpError(404, "study not found"));
+    return s ?? Promise.reject(new HttpError(404, t("server.studyNotFound")));
   });
   route("DELETE", "/api/studies/:id", (_r, _u, p) => {
     studies.delete(id(p));
@@ -610,7 +612,7 @@ export function createApp(opts: AppOptions) {
     return v;
   };
   route("GET", "/api/studies/:id/drill", (_r, url, p) =>
-    drill.positions(id(p), drillSide(url.searchParams.get("side")), { all: url.searchParams.get("all") === "1" }) ?? Promise.reject(new HttpError(404, "study not found")),
+    drill.positions(id(p), drillSide(url.searchParams.get("side")), { all: url.searchParams.get("all") === "1" }) ?? Promise.reject(new HttpError(404, t("server.studyNotFound"))),
   );
   route("POST", "/api/studies/:id/drill", (_r, _u, p, body) => {
     const b = body as { side?: string; sfen?: string; usi?: string };
@@ -621,13 +623,13 @@ export function createApp(opts: AppOptions) {
   route("PUT", "/api/lessons/:id", (_r, _u, p, body) => {
     const b = (body ?? {}) as { step?: number; done?: boolean };
     try {
-      return lessons.reach(p[0], Number(b.step), b.done === true) ?? Promise.reject(new HttpError(404, "lesson not found"));
+      return lessons.reach(p[0], Number(b.step), b.done === true) ?? Promise.reject(new HttpError(404, t("server.lessonNotFound")));
     } catch (e) {
       throw new HttpError(400, e instanceof Error ? e.message : String(e));
     }
   });
   route("GET", "/api/pages", () => pages.list());
-  route("GET", "/api/pages/:id", (_r, _u, p) => pages.get(id(p)) ?? Promise.reject(new HttpError(404, "page not found")));
+  route("GET", "/api/pages/:id", (_r, _u, p) => pages.get(id(p)) ?? Promise.reject(new HttpError(404, t("server.pageNotFound"))));
   route("POST", "/api/pages", (_r, _u, _p, body) => pages.create(body as { title: string; notebook?: string; body?: string }));
   route("PUT", "/api/pages/:id", (_r, _u, p, body) => pages.update(id(p), body as { title?: string; notebook?: string; body?: string }));
   route("POST", "/api/pages/:id/append", (_r, _u, p, body) => pages.append(id(p), (body as { text: string }).text));
@@ -639,7 +641,7 @@ export function createApp(opts: AppOptions) {
   // ---- settings
   route("POST", "/api/restore", async (_r, _u, _p, body) => {
     if (!Buffer.isBuffer(body) || body.length < 100) throw new HttpError(400, "Send the backup file as application/octet-stream.");
-    if (body.subarray(0, 15).toString("latin1") !== "SQLite format 3") throw new HttpError(400, "This file is not a Kifu Study library.");
+    if (body.subarray(0, 15).toString("latin1") !== "SQLite format 3") throw new HttpError(400, t("server.thisFileIsNotA"));
     const dir = await mkdtemp(path.join(os.tmpdir(), "kifu-restore-"));
     try {
       const file = path.join(dir, "backup.db");
@@ -691,7 +693,7 @@ export function createApp(opts: AppOptions) {
   route("GET", "/api/tsume/github", () => githubTsume.status());
   route("POST", "/api/tsume/github", (_r, _u, _p, body) => {
     const repo = parseRepo((body as { repo?: string }).repo ?? "");
-    if (!repo) throw new HttpError(400, "Enter a GitHub repository as owner/name or its address.");
+    if (!repo) throw new HttpError(400, t("server.enterAGithubRepositoryAs"));
     return githubTsume.start(repo);
   });
   route("POST", "/api/tsume/:id/result", (_r, _u, p, body) => tsume.record(id(p), !!(body as { solved: boolean }).solved) ?? Promise.reject(new HttpError(404, "no such problem")));
@@ -812,8 +814,11 @@ export function createApp(opts: AppOptions) {
     res.end(data);
   };
 
-  const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+  const handle = (req: http.IncomingMessage, res: http.ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://localhost");
+    return withLang(langOf(req, url), () => answer(req, res, url));
+  };
+  const answer = async (req: http.IncomingMessage, res: http.ServerResponse, url: URL) => {
     try {
       if (url.pathname === "/api/events") return handleEvents(req, res);
       if (url.pathname === "/api/live" && req.method === "GET") return await handleLive(res, url);

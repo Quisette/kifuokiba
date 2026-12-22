@@ -90,10 +90,13 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || (existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined) });
   // Dark by default (the app follows the system); the light theme gets its own pass at the end.
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, colorScheme: "dark" });
+  // The older checks read English; Japanese, the default, and Chinese have their own below.
+  const speak = (lang) => page.evaluate((l) => localStorage.setItem("kifu.lang", l), lang).then(() => page.reload());
+  await page.addInitScript(() => localStorage.getItem("kifu.lang") ?? localStorage.setItem("kifu.lang", "en"));
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   // Web fonts come from Google Fonts; a sandbox without them is not an app error.
-  page.on("console", (m) => m.type() === "error" && (m.location().url ?? "").startsWith(base) && errors.push(m.text()));
+  page.on("console", (m) => m.type() === "error" && (m.location().url ?? "").startsWith(base) && errors.push(`${m.text()} ${m.location().url} on ${page.url()}`));
   // Every screenshot also runs an axe accessibility scan of the page.
   const axeSource = readFileSync(path.join(root, "node_modules/axe-core/axe.min.js"), "utf8");
   const a11y = new Map();
@@ -443,6 +446,7 @@ try {
     tree: { usi: "", children: [{ usi: "7g7f", children: [{ usi: "3c3d", children: [{ usi: "2g2f", comment: "居飛車で", children: [] }] }] }] },
   });
   await page.goto(base + `/#/drill/${drillStudy.id}?side=black`);
+  await speak("ja");
   await page.waitForSelector(".prompt");
   await page.waitForTimeout(300);
   check((await page.textContent(".spread")).includes("1 / 2"), "the drill asks each ☗ position of the study");
@@ -465,6 +469,7 @@ try {
 
   // Learn: a wrong answer with its reason, a hint, the right move, a scripted reply, and the place kept after a reload.
   await page.goto(base + "/#/learn");
+  await speak("ja");
   await page.waitForSelector(".chapter li a");
   const lessonCount = (await page.$$(".chapter li a")).length;
   check(lessonCount >= 25 && (await page.textContent(".page-head")).includes("最初のレッスンから始める"), `the course lists its ${lessonCount} lessons`);
@@ -515,7 +520,8 @@ try {
   check((await page.textContent(".page-head")).includes("続きから：三手詰") && (await page.textContent(".sub")).includes("レッスン中 1 完了"), "the course shows what's done and where to go on");
   await shot("06k-learn");
   // The course in Chinese: the choice is kept, and an answer already given changes language with the page.
-  await page.click(".page-head button:has-text('中文')");
+  await page.click(".sidebar .langs button:has-text('中文')");
+  await page.waitForFunction(() => document.querySelector(".page-head")?.textContent.includes("繼續") && document.querySelector(".chapters"));
   check((await page.textContent(".page-head")).includes("繼續：三手詰") && (await page.textContent(".chapters")).includes("認識棋子"), "the course can be read in Chinese");
   await shot("06m-learn-zh");
   await page.goto(base + "/#/lesson/mate");
@@ -524,9 +530,9 @@ try {
   await page.click(".choice:has-text('每一格都被控制了')");
   check((await page.textContent(".feedback")).includes("金本身可以被吃掉"), "a lesson answers in Chinese");
   await shot("06n-lesson-zh");
-  await page.click(".page-head button:has-text('English')");
+  await page.click(".sidebar .langs button:has-text('English')");
   check((await page.textContent(".feedback")).includes("the gold itself can be taken"), "switching the language keeps the answer on the page");
-  await page.click(".page-head button:has-text('日本語')");
+  await page.click(".sidebar .langs button:has-text('日本語')");
   await page.goto(base + "/#/learn");
   await page.waitForSelector(".chapter li a");
   // Opening lines: browse one, then drill it, which saves it as a study once.
@@ -536,17 +542,17 @@ try {
   await page.fill("input[aria-label='定跡を探す']", "相振り");
   await page.waitForFunction(() => document.querySelectorAll(".panel.group").length === 1);
   await page.click("a[aria-label='相振り飛車：向かい飛車の攻め方の局面 1']");
-  await page.waitForSelector("a:has-text('Back to the openings')");
+  await page.waitForSelector("a:has-text('定跡に戻る')");
   check((await page.textContent(".page")).includes("９五歩"), "a line from later in the game opens at its own position");
-  await page.click("a:has-text('Back to the openings')");
+  await page.click("a:has-text('定跡に戻る')");
   await page.waitForSelector(".group li");
   await shot("06l-joseki");
   await page.click("a[aria-label='対四間飛車：棒銀を並べる']");
-  await page.waitForSelector("a:has-text('Back to the openings')");
+  await page.waitForSelector("a:has-text('定跡に戻る')");
   check((await page.textContent(".page")).includes("４二飛"), "an opening opens on the study board with its moves");
   await page.waitForFunction(() => document.querySelector("#board-comment")?.value.includes("四間飛車"));
   check(true, "an opening brings the reasons for its moves");
-  await page.click("a:has-text('Back to the openings')");
+  await page.click("a:has-text('定跡に戻る')");
   for (let i = 0; i < 2; i++) {
     await page.waitForSelector(".group li button:not([disabled])");
     await page.click("button[aria-label='対四間飛車：棒銀を練習する']");
@@ -556,6 +562,28 @@ try {
   const josekiStudies = (await api("GET", "/api/studies")).filter((s) => s.title === "対四間飛車：棒銀");
   check(josekiStudies.length === 1, "drilling an opening twice keeps one study");
   check(JSON.stringify((await api("GET", `/api/studies/${josekiStudies[0].id}`)).tree).includes("森安流"), "the study has the reasons for the moves");
+  // Every page in Japanese and Chinese: no text missing, no English left over.
+  // Names, and what the English part above wrote.
+  const names = /rival|bioshogi|[Rr]uby|^Q\b|e2e |Demo page|^\/|^\w+=\d/;
+  for (const lang of ["ja", "zh"]) {
+    await page.goto(base + "/#/");
+    await speak(lang);
+    const left = [];
+    for (const hash of ["", "library", `game/${worst.id}?ply=40`, "explorer", "stats", "review", "puzzles", "repertoire", "judge", "recall", `guess?game=${worst.id}&side=black`, "learn", "board", "settings", "record", `practice?game=${worst.id}&ply=20`]) {
+      await page.goto(`${base}/#/${hash}`);
+      await page.waitForTimeout(500);
+      const texts = await page.evaluate(() => {
+        const out = [];
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n; (n = walk.nextNode()); ) if (n.parentElement.checkVisibility() && !n.parentElement.closest("script, style, code, pre, textarea, .langs")) out.push(n.data.trim());
+        for (const e of document.querySelectorAll("[aria-label], [title], [placeholder]")) for (const a of ["aria-label", "title", "placeholder"]) if (e.getAttribute(a)) out.push(e.getAttribute(a));
+        return out;
+      });
+      left.push(...texts.filter((s) => /\$t\(|^[a-z]\w+\.[a-z]\w+$/.test(s) || (/[A-Za-z]{3,}/.test(s) && !/[\u3040-\u9fff]/.test(s) && !names.test(s))).map((s) => `${hash}: ${s}`));
+    }
+    check(!left.length, `the pages are all in ${lang === "ja" ? "Japanese" : "Chinese"}${left.length ? ": " + [...new Set(left)].join(" | ") : ""}`);
+  }
+  await speak("en");
   await api("DELETE", `/api/studies/${josekiStudies[0].id}`);
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [hash, ready, name] of [["/#/learn", ".chapter li a", "09c-phone-learn"], ["/#/joseki", ".group li", "09e-phone-joseki"], ["/#/lesson/mate-in-three", ".steps", "09d-phone-lesson"]]) {

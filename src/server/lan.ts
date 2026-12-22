@@ -3,6 +3,7 @@
 // code, then kept in a cookie) and only allows reading plus the writes that
 // reviewing and practising need. Settings, engine paths, imports and
 // restores stay on the computer itself, since the engine path is run as a program.
+import { langOf, t, withLang } from "./lang.js";
 import http from "node:http";
 import os from "node:os";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -143,21 +144,23 @@ export class LanServer {
     // Home-screen icons and the manifest are fetched without cookies; they hold nothing private.
     const publicAsset = req.method === "GET" && /^\/(manifest\.webmanifest|icon-\d+\.png|favicon\.svg)$/.test(url.pathname);
     if (!publicAsset && !sameToken(cookieToken(req), token)) return this.deny(res, 401);
-    if (!lanAllowed(req.method ?? "GET", url.pathname)) return this.deny(res, 403);
+    if (!lanAllowed(req.method ?? "GET", url.pathname)) return withLang(langOf(req, url), () => this.deny(res, 403));
     this.handle(req, res);
   }
 
   private deny(res: http.ServerResponse, status: 401 | 403) {
     if (status === 403) {
       res.writeHead(403, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ error: "Only reviewing and practice work from a phone. Change this on the computer." }));
+      res.end(JSON.stringify({ error: t("server.onlyReviewingAndPracticeWork") }));
       return;
     }
     res.writeHead(401, { "Content-Type": "text/html; charset=utf-8" });
     res.end(
       `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>棋譜帖</title>` +
         `<body style="font-family:sans-serif;padding:24px;background:#1b1712;color:#efe6d4"><h1>棋譜帖</h1>` +
-        `<p>Open Settings → Phone access on your computer and scan the code, or open the link shown there.</p></body>`,
+        `<p>パソコンの「設定」→「スマホから使う」を開いて、QRコードを読み取るか、表示されるリンクを開いてください。</p>` +
+        `<p lang="zh-Hant">請在電腦上打開「設定」→「手機連線」，掃描 QR code 或打開那裡的連結。</p>` +
+        `<p lang="en">Open Settings → Phone access on your computer and scan the code, or open the link shown there.</p></body>`,
     );
   }
 }

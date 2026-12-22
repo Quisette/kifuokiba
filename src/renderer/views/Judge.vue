@@ -1,20 +1,20 @@
 <template>
   <div class="page">
-    <PageHead title="Judge positions" jp="形勢判断">
-      <template #sub>Positions from your games. Say who is better before the engine does.</template>
+    <PageHead :title="$t('common.judgePositions')" jp="形勢判断">
+      <template #sub>{{ $t("judge.positionsFromYourGamesSay") }}</template>
       <label class="field inline">
-        <span class="muted small">Phase</span>
+        <span class="muted small">{{ $t("common.phase") }}</span>
         <select v-model="phase" @change="load">
-          <option value="">Any</option>
-          <option value="opening">Opening</option>
-          <option value="middlegame">Middlegame</option>
-          <option value="endgame">Endgame</option>
+          <option value="">{{ $t("common.any") }}</option>
+          <option value="opening">{{ $t("judge.opening") }}</option>
+          <option value="middlegame">{{ $t("judge.middlegame") }}</option>
+          <option value="endgame">{{ $t("judge.endgame") }}</option>
         </select>
       </label>
     </PageHead>
     <div v-if="error" class="empty">{{ error }}</div>
     <div v-else-if="loaded && !pos" class="empty">
-      No positions to judge{{ phase ? " in this phase" : "" }}. They come from analysed games: <a href="#/library">open the library</a> and analyse some.
+      {{ $t("judge.noPositionsToJudgeThey", { phase: phase ? $t("judge.inThisPhase") : "" }) }} <a href="#/library">{{ $t("judge.openTheLibrary") }}</a> {{ $t("judge.andAnalyseSome") }}
     </div>
     <div v-else-if="pos" class="layout">
       <div>
@@ -22,8 +22,8 @@
       </div>
       <div class="side">
         <section class="panel box">
-          <div class="ask">You are {{ sideMark(pos.side) }}. {{ sideMark(turn) }} to move after move {{ pos.ply }}.</div>
-          <div class="bands" role="group" aria-label="How do you stand?">
+          <div class="ask">{{ $t("judge.youAreToMoveAfter", { sideMark: sideMark(pos.side), sideMark2: sideMark(turn), ply: pos.ply }) }}</div>
+          <div class="bands" role="group" :aria-label="$t('judge.howDoYouStand')">
             <button
               v-for="(b, i) in BANDS"
               :key="i"
@@ -33,29 +33,29 @@
               @click="submit(i)"
             >
               <kbd>{{ i + 1 }}</kbd><span class="jp">{{ b.jp }}</span><span>{{ b.en }}</span>
-              <span class="tagline">{{ answer?.actual === i ? "Engine" : "" }}{{ answer?.actual === i && answer.guess === i ? " · " : "" }}{{ answer?.guess === i ? "You" : "" }}</span>
+              <span class="tagline">{{ answer?.actual === i ? $t("common.engine") : "" }}{{ answer?.actual === i && answer.guess === i ? " · " : "" }}{{ answer?.guess === i ? $t("common.you") : "" }}</span>
             </button>
           </div>
           <div v-if="answer" class="answer" aria-live="polite">
             <div class="verdict">{{ verdict }}</div>
             <dl>
-              <dt>Winning chance</dt>
-              <dd>{{ Math.round(answer.win) }}% for you <span class="muted">({{ evalText(answer.score, answer.mate) }}, + is good for ☗)</span></dd>
-              <dt>Pieces, you – them</dt>
-              <dd>{{ answer.material.length ? answer.material.map((m) => `${m.piece} ${m.mine}–${m.theirs}`).join("、") : "the same" }}</dd>
-              <template v-if="answer.best"><dt>Best move</dt><dd>{{ answer.best.text }}</dd></template>
+              <dt>{{ $t("judge.winningChance") }}</dt>
+              <dd>{{ $t("judge.forYou", { n: Math.round(answer.win) }) }} <span class="muted">{{ $t("judge.isGoodFor", { evalText: evalText(answer.score, answer.mate) }) }}</span></dd>
+              <dt>{{ $t("judge.piecesYouThem") }}</dt>
+              <dd>{{ answer.material.length ? answer.material.map((m) => `${m.piece} ${m.mine}–${m.theirs}`).join("、") : $t("judge.theSame") }}</dd>
+              <template v-if="answer.best"><dt>{{ $t("judge.bestMove") }}</dt><dd>{{ answer.best.text }}</dd></template>
             </dl>
-            <div class="muted small">The other things to weigh: how active the pieces are, how safe each king is, and whose move it is.</div>
+            <div class="muted small">{{ $t("judge.theOtherThingsToWeigh") }}</div>
             <div class="row">
-              <button ref="nextBtn" type="button" class="btn primary" @click="load">Next →</button>
-              <a class="btn" :href="`#/game/${pos.gameId}?ply=${pos.ply}`">Open the game</a>
+              <button ref="nextBtn" type="button" class="btn primary" @click="load">{{ $t("common.next") }}<Icon name="arrow_forward" /></button>
+              <a class="btn" :href="`#/game/${pos.gameId}?ply=${pos.ply}`">{{ $t("common.openTheGame") }}</a>
             </div>
           </div>
         </section>
         <section v-if="stats?.total" class="panel box">
-          <div class="cap">So far</div>
+          <div class="cap">{{ $t("judge.soFar") }}</div>
           <table>
-            <thead><tr><th></th><th>Judged</th><th>Right</th><th>One off</th></tr></thead>
+            <thead><tr><th></th><th>{{ $t("judge.judged") }}</th><th>{{ $t("common.right") }}</th><th>{{ $t("judge.oneOff") }}</th></tr></thead>
             <tbody>
               <tr v-for="r in rows" :key="r.label"><th>{{ r.label }}</th><td>{{ r.total }}</td><td>{{ pct(r.right, r.total) }}</td><td>{{ pct(r.near, r.total) }}</td></tr>
             </tbody>
@@ -72,6 +72,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import PageHead from "../components/PageHead.vue";
 import ShogiBoard from "../components/ShogiBoard.vue";
 import { api, evalText, sideMark } from "../api";
+import { t } from "../lang";
+import Icon from "../components/Icon.vue";
 
 type Side = "black" | "white";
 type Sum = { total: number; right: number; near: number; bias: number };
@@ -88,11 +90,11 @@ type Answer = {
 };
 
 const BANDS = [
-  { jp: "敗勢", en: "Clearly worse" },
-  { jp: "不利", en: "Worse" },
-  { jp: "互角", en: "About even" },
-  { jp: "有利", en: "Better" },
-  { jp: "勝勢", en: "Clearly better" },
+  { jp: "敗勢", en: t("judge.clearlyWorse") },
+  { jp: "不利", en: t("judge.worse") },
+  { jp: "互角", en: t("judge.aboutEven") },
+  { jp: "有利", en: t("judge.better") },
+  { jp: "勝勢", en: t("judge.clearlyBetter") },
 ];
 /** Too few judgements say nothing about a habit. */
 const ENOUGH = 10;
@@ -111,19 +113,19 @@ const verdict = computed(() => {
   const a = answer.value;
   if (!a) return "";
   const d = a.guess - a.actual;
-  if (!d) return "Right.";
-  return `${Math.abs(d) === 1 ? "One step off" : `${Math.abs(d)} steps off`}: you stand ${d > 0 ? "worse" : "better"} than you thought.`;
+  if (!d) return t("judge.right");
+  return t("judge.stepOffYouStandThan", { d: d > 0 ? t("judge.worse2") : t("judge.better2"), n: Math.abs(d) }, Math.abs(d));
 });
 const rows = computed(() => {
   const s = stats.value;
   if (!s) return [];
-  return [{ label: "All", ...s }, ...s.phases.filter((p) => p.total).map((p) => ({ label: p.phase[0].toUpperCase() + p.phase.slice(1), ...p }))];
+  return [{ label: t("common.all"), ...s }, ...s.phases.filter((p) => p.total).map((p) => ({ label: { opening: t("judge.opening"), middlegame: t("judge.middlegame"), endgame: t("judge.endgame") }[p.phase] ?? p.phase, ...p }))];
 });
 const biasText = computed(() => {
   const s = stats.value;
   if (!s || s.total < ENOUGH) return "";
-  if (s.bias > 0.3) return "You tend to think you stand better than you do.";
-  if (s.bias < -0.3) return "You tend to think you stand worse than you do.";
+  if (s.bias > 0.3) return t("judge.youTendToThinkYou");
+  if (s.bias < -0.3) return t("judge.youTendToThinkYou2");
   return "";
 });
 const pct = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;

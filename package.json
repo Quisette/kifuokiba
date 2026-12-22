@@ -26,6 +26,8 @@
     "vue": "^3.5.43"
   },
   "devDependencies": {
+    "@intlify/core-base": "^11.5.3",
+    "@material-symbols/svg-400": "^0.51.0",
     "@playwright/test": "^1.63.0",
     "@types/encoding-japanese": "^2.2.1",
     "@types/node": "^26.6.4",
@@ -39,6 +41,7 @@
     "typescript": "5.9",
     "vite": "^8.3.2",
     "vitest": "^5.0.3",
+    "vue-i18n": "^11.5.3",
     "vue-tsc": "^3.3.12"
   },
   "type": "module",

@@ -1,39 +1,37 @@
 <template>
   <div>
     <section class="panel box importer">
-      <div class="cap">Import problems</div>
+      <div class="cap">{{ $t("tsumeCollections.importProblems") }}</div>
       <div class="muted small">
-        Tsume KIF/KI2/CSA files (one problem each, the answer as the moves), SFEN lines with optional answer moves (<code>&lt;sfen&gt; moves G*1b</code>), or
-        JSON/NDJSON with <code>sfen</code> and <code>answer</code>, or a whole book as shogimap-crawler writes it.
-        Each answer is checked: legal, every move check, and as short as the mate can be.
+        {{ $t("tsumeCollections.tsumeKifKi2CsaFiles") }}<code>&lt;sfen&gt; moves G*1b</code>{{ $t("tsumeCollections.orJsonNdjsonWith") }} <code>sfen</code> {{ $t("tsumeCollections.and") }} <code>answer</code>{{ $t("tsumeCollections.orAWholeBookAs") }}
       </div>
       <div class="row">
-        <input v-model="name" placeholder="Collection name (default: file name)" aria-label="Collection name" style="min-width: 260px" />
+        <input v-model="name" :placeholder="$t('tsumeCollections.collectionNameDefaultFileName')" :aria-label="$t('tsumeCollections.collectionName')" style="min-width: 260px" />
         <label class="btn" :class="{ disabled: importing }">
-          {{ importing ? "Importing…" : "Choose files…" }}
+          {{ importing ? $t("common.importing") : $t("tsumeCollections.chooseFiles") }}
           <input type="file" multiple hidden :disabled="importing" accept=".kif,.kifu,.ki2,.csa,.jkf,.txt,.sfen,.json,.ndjson,.jsonl" @change="importFiles" />
         </label>
       </div>
     </section>
 
     <section class="panel box importer">
-      <div class="cap">From GitHub</div>
+      <div class="cap">{{ $t("tsumeCollections.fromGithub") }}</div>
       <div class="muted small">
-        A public repository of tsume kifu, with a folder per mate length.
-        <a :href="`https://github.com/${SUGGESTED}`" target="_blank" rel="noreferrer">{{ SUGGESTED }}</a> has about 2,200 problems of 1 to 17 moves. They are downloaded into your own library.
+        {{ $t("tsumeCollections.aPublicRepositoryOfTsume") }}
+        <a :href="`https://github.com/${SUGGESTED}`" target="_blank" rel="noreferrer">{{ SUGGESTED }}</a> {{ $t("tsumeCollections.hasAbout2200Problems") }}
       </div>
       <div class="row">
-        <input v-model="repo" aria-label="GitHub repository" placeholder="owner/name" style="min-width: 260px" />
-        <button type="button" class="btn" :disabled="github?.running" @click="importGithub">{{ github?.running ? "Downloading…" : "Download" }}</button>
+        <input v-model="repo" :aria-label="$t('tsumeCollections.githubRepository')" placeholder="owner/name" style="min-width: 260px" />
+        <button type="button" class="btn" :disabled="github?.running" @click="importGithub">{{ github?.running ? $t("tsumeCollections.downloading") : $t("tsumeCollections.download") }}</button>
         <span v-if="github?.repo" class="small" role="status" :class="{ warn: github.error }">
           <template v-if="github.error">{{ github.error }}</template>
-          <template v-else-if="github.running">{{ github.done }} of {{ github.total || "…" }}</template>
-          <template v-else>{{ github.added }} added<template v-if="github.skipped">, {{ github.skipped }} unreadable</template>.</template>
+          <template v-else-if="github.running">{{ $t("tsumeCollections.of", { done: github.done, total: github.total || "…" }) }}</template>
+          <template v-else>{{ $t("tsumeCollections.added", { added: github.added }) }}<template v-if="github.skipped">{{ $t("tsumeCollections.unreadable", { skipped: github.skipped }) }}</template>.</template>
         </span>
       </div>
     </section>
 
-    <div v-if="!collections.length" class="empty">No collections yet.</div>
+    <div v-if="!collections.length" class="empty">{{ $t("tsumeCollections.noCollectionsYet") }}</div>
     <div v-else class="cols">
       <button
         v-for="c in collections"
@@ -49,29 +47,29 @@
 
     <template v-if="current">
       <div class="row progress">
-        <span class="muted small">{{ solvedCount }} of {{ problems.length }} solved · failed ones and new ones first</span>
-        <span v-if="unchecked" class="muted small" role="status">Checking answers: {{ unchecked }} to go</span>
-        <button v-if="doubts.length || onlyDoubts" type="button" class="chip" :class="{ on: onlyDoubts }" :aria-pressed="onlyDoubts" @click="onlyDoubts = !onlyDoubts">{{ doubts.length }} to look at</button>
-        <button type="button" class="btn small danger" style="margin-left: auto" @click="remove">Delete collection</button>
+        <span class="muted small">{{ $t("tsumeCollections.ofSolvedFailedOnesAnd", { solvedCount, problems: problems.length }) }}</span>
+        <span v-if="unchecked" class="muted small" role="status">{{ $t("tsumeCollections.checkingAnswersToGo", { unchecked }) }}</span>
+        <button v-if="doubts.length || onlyDoubts" type="button" class="chip" :class="{ on: onlyDoubts }" :aria-pressed="onlyDoubts" @click="onlyDoubts = !onlyDoubts">{{ $t("tsumeCollections.toLookAt", { doubts: doubts.length }) }}</button>
+        <button type="button" class="btn small danger" style="margin-left: auto" @click="remove">{{ $t("tsumeCollections.deleteCollection") }}</button>
       </div>
       <div class="grid">
         <div v-for="t in listed.slice(0, limit)" :key="t.id" class="panel card">
           <ShogiBoard :sfen="t.sfen" compact :flip="t.sfen.split(' ')[1] === 'w'" />
           <div class="meta">
             <span class="serif mate">{{ t.mate_len ? `${t.mate_len}手詰` : "詰将棋" }}</span>
-            <span v-if="t.last_result === 'solved'" class="mark found">solved</span>
-            <span v-else-if="t.last_result === 'failed'" class="mark l3">failed</span>
+            <span v-if="t.last_result === 'solved'" class="mark found">{{ $t("tsumeCollections.solved") }}</span>
+            <span v-else-if="t.last_result === 'failed'" class="mark l3">{{ $t("tsumeCollections.failed") }}</span>
             <span class="muted small title">{{ t.title }}</span>
           </div>
-          <p v-if="t.checked === 'unproved'" class="muted small unproved">The answer mates, but the app couldn't prove it is the shortest.</p>
+          <p v-if="t.checked === 'unproved'" class="muted small unproved">{{ $t("tsumeCollections.theAnswerMatesButThe") }}</p>
           <p v-for="n in notes(t)" :key="n" class="note small">{{ n }}.</p>
           <div class="row">
-            <a class="btn small primary" :href="solveHref(t)">Solve</a>
-            <button v-if="t.firstText" type="button" class="btn small" @click="shown.add(t.id)">{{ shown.has(t.id) ? t.firstText : "First move" }}</button>
+            <a class="btn small primary" :href="solveHref(t)">{{ $t("common.solve") }}</a>
+            <button v-if="t.firstText" type="button" class="btn small" @click="shown.add(t.id)">{{ shown.has(t.id) ? t.firstText : $t("common.firstMove") }}</button>
           </div>
         </div>
       </div>
-      <button v-if="listed.length > limit" type="button" class="btn" style="margin-top: 16px" @click="limit += PAGE">Show more ({{ listed.length - limit }} left)</button>
+      <button v-if="listed.length > limit" type="button" class="btn" style="margin-top: 16px" @click="limit += PAGE">{{ $t("tsumeCollections.showMoreLeft", { limit: listed.length - limit }) }}</button>
     </template>
   </div>
 </template>
@@ -82,6 +80,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { api, fileToBase64, toast } from "../api";
 import { go, route } from "../router";
 import ShogiBoard from "./ShogiBoard.vue";
+import { t } from "../lang";
 
 type Collection = { collection: string; problems: number; solved: number; tried: number; unchecked: number };
 type Problem = { id: number; title: string; sfen: string; mate_len: number; last_result: string; firstText: string; checked: string; note: string; source_note: string };
@@ -167,7 +166,7 @@ async function importFiles(e: Event) {
       found += r.found;
       last = r.collection;
     }
-    toast(found ? `Imported ${added} problem${added === 1 ? "" : "s"}${found > added ? ` (${found - added} already there)` : ""}.` : "No problems found in those files.");
+    toast(found ? t("tsumeCollections.importedProblem", { added: found > added ? t("tsumeCollections.alreadyThere", { added: found - added }) : "", added2: added }, added) : t("tsumeCollections.noProblemsFoundInThose"));
     if (last) current.value = last;
   } catch (err) {
     toast(String(err));
@@ -178,7 +177,7 @@ async function importFiles(e: Event) {
 }
 
 async function remove() {
-  if (!confirm(`Delete the collection “${current.value}” and its results?`)) return;
+  if (!confirm(t("tsumeCollections.deleteTheCollectionAndIts", { current: current.value }))) return;
   await api.del(`/api/tsume?collection=${encodeURIComponent(current.value)}`);
   current.value = "";
   await refresh();

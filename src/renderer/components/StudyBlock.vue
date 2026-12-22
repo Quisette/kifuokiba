@@ -5,17 +5,17 @@
       <div class="title serif">{{ study.title }}</div>
       <ShogiBoard :sfen="line[idx].sfen" :last-move="idx ? { prevSfen: line[idx].prevSfen, usi: line[idx].usi } : null" :max-height="420" />
       <figcaption>
-        <button type="button" class="btn small" aria-label="Previous move" :disabled="idx === 0" @click="idx--">◀</button>
-        <button type="button" class="btn small" aria-label="Next move" :disabled="idx === line.length - 1" @click="idx++">▶</button>
-        <span class="serif">{{ idx ? `${line[idx].ply}手目 ${line[idx].text}` : "開始局面" }}</span>
-        <button v-for="a in line[idx].alts" :key="a.index" type="button" class="alt" :title="`Switch to the variation ${a.text}`" @click="switchTo(idx, a.index)">
-          変 {{ a.text }}
+        <button type="button" class="btn small" :aria-label="$t('common.previousMove')" :disabled="idx === 0" @click="idx--"><Icon name="chevron_left" /></button>
+        <button type="button" class="btn small" :aria-label="$t('common.nextMove')" :disabled="idx === line.length - 1" @click="idx++"><Icon name="chevron_right" /></button>
+        <span class="serif">{{ idx ? `${nth(line[idx].ply)} ${line[idx].text}` : $t("common.start") }}</span>
+        <button v-for="a in line[idx].alts" :key="a.index" type="button" class="alt" :title="$t('common.switchToTheVariation', { a: a.text })" @click="switchTo(idx, a.index)">
+          {{ $t("common.branch", { move: a.text }) }}
         </button>
-        <a :href="`#/board/${id}?ply=${idx}${path.length ? '&path=' + path.join('.') : ''}`" class="muted">open study →</a>
+        <a :href="`#/board/${id}?ply=${idx}${path.length ? '&path=' + path.join('.') : ''}`" class="muted">{{ $t("studyBlock.openStudy") }}<Icon name="arrow_forward" /></a>
       </figcaption>
       <p v-if="line[idx].comment" class="comment">{{ line[idx].comment }}</p>
     </template>
-    <div v-else class="muted">Loading study…</div>
+    <div v-else class="muted">{{ $t("studyBlock.loadingStudy") }}</div>
   </figure>
 </template>
 
@@ -27,6 +27,8 @@ import { Position, formatMove } from "tsshogi";
 import { api } from "../api";
 import { MoveTree, selectedLine } from "../../core/movetree";
 import ShogiBoard from "./ShogiBoard.vue";
+import { nth, t } from "../lang";
+import Icon from "./Icon.vue";
 
 const props = defineProps<{ id: number }>();
 const study = ref<{ title: string; start_sfen: string; tree: MoveTree } | null>(null);
@@ -63,13 +65,13 @@ function switchTo(depth: number, index: number) {
 
 onMounted(async () => {
   if (!props.id) {
-    error.value = "This study block has no id.";
+    error.value = t("studyBlock.thisStudyBlockHasNo");
     return;
   }
   try {
     study.value = await api.get(`/api/studies/${props.id}`);
   } catch {
-    error.value = `Study ${props.id} isn't in the library.`;
+    error.value = t("studyBlock.studyIsntInTheLibrary", { id: props.id });
   }
 });
 </script>

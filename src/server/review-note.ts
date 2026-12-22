@@ -4,6 +4,7 @@
 // In-app notes point boards at the library (:::shogi-view{game=12 ply=40}).
 // Portable notes carry the moves themselves (:::shogi-view{move=40} + a USI
 // body), so the .mdx works in personal-shogi-note without the app.
+import { t } from "./lang.js";
 import { Library } from "./library.js";
 import { moveText } from "../core/notation.js";
 
@@ -54,7 +55,7 @@ export function reviewNote(lib: Library, id: number, opts: ReviewNoteOptions = {
   lines.push(facts.join(" · "));
   if (g.mySide) {
     const acc = g.mySide === "black" ? g.accuracy_black : g.accuracy_white;
-    lines.push("", `I played ${sideMark(g.mySide)}${acc != null ? `, accuracy ${Math.round(acc)}%` : ""}.`);
+    lines.push("", `${t("reviewNote.iPlayed", { sideMark: sideMark(g.mySide) })}${acc != null ? t("reviewNote.accuracy", { n: Math.round(acc) }) : ""}`);
   }
   if (g.notes.trim()) lines.push("", "> " + g.notes.trim().replace(/\n/g, "\n> "));
 
@@ -67,28 +68,28 @@ export function reviewNote(lib: Library, id: number, opts: ReviewNoteOptions = {
 
   // The turning point often is the worst mistake; show it once.
   if (g.turning_ply && !mistakes.some((m) => m.ply === g.turning_ply)) {
-    lines.push("", `## 分岐点 Turning point`, "", `${g.turning_ply}手目 ${g.plies[g.turning_ply]?.text ?? ""}`, "", board(g.turning_ply));
+    lines.push("", t("reviewNote.turningPoint"), "", `${g.turning_ply}手目 ${g.plies[g.turning_ply]?.text ?? ""}`, "", board(g.turning_ply));
   }
 
-  lines.push("", "## 悪手 Mistakes", "");
-  if (g.analysis_status !== "done") lines.push("_This game has not been fully analysed yet._", "");
-  if (!mistakes.length && g.analysis_status === "done") lines.push("No big mistakes. 🎉", "");
+  lines.push("", t("reviewNote.mistakes"), "");
+  if (g.analysis_status !== "done") lines.push(t("reviewNote.thisGameHasNotBeen"), "");
+  if (!mistakes.length && g.analysis_status === "done") lines.push(t("reviewNote.noBigMistakes"), "");
   for (const p of mistakes) {
     const prev = g.plies[p.ply - 1];
-    const what = p.missed === "mate" ? "missed mate" : p.missed === "win" ? "missed win" : p.label;
-    lines.push(`### ${p.ply}手目 ${p.text}${p.user_mark}（${what || "my mark"}${p.loss ? `, −${Math.round(p.loss)}%` : ""}）`, "");
+    const what = p.missed === "mate" ? t("common.missedMate") : p.missed === "win" ? t("common.missedWin") : p.label;
+    lines.push(`### ${p.ply}手目 ${p.text}${p.user_mark}（${what || t("reviewNote.myMark")}${p.loss ? `, −${Math.round(p.loss)}%` : ""}）`, "");
     lines.push(board(p.ply - 1), "");
     if (prev.best_usi) {
       const best = moveText(prev.sfen, prev.best_usi);
-      lines.push(`${PHASE(p.ply)}. Played **${p.text}**; the engine prefers **${best}**.`);
-      if (prev.pvText) lines.push("", `Line: ${prev.pvText}`);
+      lines.push(t("reviewNote.playedTheEnginePrefers", { phase: PHASE(p.ply), p: p.text, best }));
+      if (prev.pvText) lines.push("", t("reviewNote.line", { pvText: prev.pvText }));
     } else {
-      lines.push(`${PHASE(p.ply)}. Played **${p.text}**.`);
+      lines.push(t("reviewNote.played", { phase: PHASE(p.ply), p: p.text }));
     }
     if (p.comment.trim()) lines.push("", "> " + p.comment.trim().replace(/\n/g, "\n> "));
-    lines.push("", "What I should remember:", "", "- ", "");
+    lines.push("", t("reviewNote.whatIShouldRemember"), "", "- ", "");
   }
 
-  lines.push("## 感想 Takeaways", "", "- ", "");
+  lines.push(t("reviewNote.takeaways"), "", "- ", "");
   return { title, body: lines.join("\n") };
 }

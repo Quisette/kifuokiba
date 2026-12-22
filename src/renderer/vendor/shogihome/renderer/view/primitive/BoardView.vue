@@ -108,7 +108,7 @@
           :style="board.promote.style"
           @click.stop.prevent="clickPromote()"
         >
-          <img class="piece-image" :src="board.promote.imagePath" draggable="false" alt="成 promote" />
+          <img class="piece-image" :src="board.promote.imagePath" draggable="false" alt="成" />
         </div>
         <div
           v-if="board.doNotPromote"
@@ -116,7 +116,7 @@
           :style="board.doNotPromote.style"
           @click.stop.prevent="clickNotPromote()"
         >
-          <img class="piece-image" :src="board.doNotPromote.imagePath" draggable="false" alt="不成 don't promote" />
+          <img class="piece-image" :src="board.doNotPromote.imagePath" draggable="false" alt="不成" />
         </div>
       </div>
       <div ref="blackHandOpEl" class="hand operation" :style="main.blackHandStyle">
@@ -362,6 +362,7 @@ const props = defineProps({
     required: false,
     default: () => [],
   },
+  bestLabel: { type: String, required: false, default: "Best" },
   flip: {
     type: Boolean,
     required: false,
@@ -1095,7 +1096,7 @@ const arrows = computed(() => {
       scoreRank =
         1 +
         props.candidates.filter((c) => c.score !== undefined && c.score > candidate.score!).length;
-      labelText = diff === 0 ? "Best" : `${diff}`;
+      labelText = diff === 0 ? props.bestLabel : `${diff}`;
     } else {
       scoreRank = index + 1;
       labelText = "";

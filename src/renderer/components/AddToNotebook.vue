@@ -1,35 +1,35 @@
 <template>
   <dialog ref="dlg" class="dlg" @close="emit('close')">
     <form method="dialog" class="body" @submit.prevent="save">
-      <h3>研究ノートに追加 · Add to notebook</h3>
+      <h3>{{ $t("common.addToNotebook") }}</h3>
       <label class="field">
-        Page
+        {{ $t("addToNotebook.page") }}
         <select v-model="pageId">
-          <option :value="0">＋ New page…</option>
-          <option v-for="p in pages" :key="p.id" :value="p.id">{{ p.notebook }} / {{ p.title }}</option>
+          <option :value="0">{{ $t("addToNotebook.newPage") }}</option>
+          <option v-for="p in pages" :key="p.id" :value="p.id">{{ notebookName(p.notebook) }} / {{ p.title }}</option>
         </select>
       </label>
       <template v-if="pageId === 0">
         <label class="field">
-          Notebook
+          {{ $t("common.notebook") }}
           <input v-model="notebook" list="nb-list" />
           <datalist id="nb-list">
             <option v-for="n in notebooks" :key="n" :value="n"></option>
           </datalist>
         </label>
         <label class="field">
-          Title
+          {{ $t("addToNotebook.title") }}
           <input v-model="title" required />
         </label>
       </template>
       <label class="field">
-        Your note
-        <textarea v-model="note" rows="4" placeholder="Why this position matters…"></textarea>
+        {{ $t("addToNotebook.yourNote") }}
+        <textarea v-model="note" rows="4" :placeholder="$t('addToNotebook.whyThisPositionMatters')"></textarea>
       </label>
-      <div class="muted" style="font-size: 12px">Inserts: <code>{{ snippet.split("\n")[0] }}</code></div>
+      <div class="muted" style="font-size: 12px">{{ $t("addToNotebook.inserts") }} <code>{{ snippet.split("\n")[0] }}</code></div>
       <div class="row">
-        <button type="submit" class="btn primary">Add</button>
-        <button type="button" class="btn" @click="dlg?.close()">Cancel</button>
+        <button type="submit" class="btn primary">{{ $t("addToNotebook.add") }}</button>
+        <button type="button" class="btn" @click="dlg?.close()">{{ $t("common.cancel") }}</button>
       </div>
     </form>
   </dialog>
@@ -38,6 +38,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { api, PageSummary, toast } from "../api";
+import { notebookName, storedNotebook, t } from "../lang";
 
 const props = defineProps<{ snippet: string; defaultTitle?: string }>();
 const emit = defineEmits<{ close: [] }>();
@@ -45,10 +46,10 @@ const emit = defineEmits<{ close: [] }>();
 const dlg = ref<HTMLDialogElement | null>(null);
 const pages = ref<PageSummary[]>([]);
 const pageId = ref(0);
-const notebook = ref("Notes");
+const notebook = ref(notebookName("Notes"));
 const title = ref(props.defaultTitle ?? "");
 const note = ref("");
-const notebooks = computed(() => [...new Set(pages.value.map((p) => p.notebook))]);
+const notebooks = computed(() => [...new Set(pages.value.map((p) => notebookName(p.notebook)))]);
 
 onMounted(async () => {
   dlg.value?.showModal();
@@ -61,7 +62,7 @@ async function save() {
   const text = props.snippet + (note.value.trim() ? "\n\n" + note.value.trim() : "");
   let id = pageId.value;
   if (!id) {
-    const p = await api.post<{ id: number }>("/api/pages", { notebook: notebook.value, title: title.value || "Untitled", body: "" });
+    const p = await api.post<{ id: number }>("/api/pages", { notebook: storedNotebook(notebook.value), title: title.value || t("addToNotebook.untitled"), body: "" });
     id = p.id;
   }
   await api.post(`/api/pages/${id}/append`, { text });
@@ -70,7 +71,7 @@ async function save() {
   } catch {
     /* storage unavailable */
   }
-  toast("Added to notebook");
+  toast(t("addToNotebook.addedToNotebook"));
   dlg.value?.close();
 }
 </script>

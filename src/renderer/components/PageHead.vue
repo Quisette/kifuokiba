@@ -1,7 +1,7 @@
 <template>
   <header class="page-head">
     <div class="titles">
-      <h1>{{ title }}<span v-if="jp" class="jp" lang="ja">{{ jp }}</span></h1>
+      <h1>{{ title }}<span v-if="jp && lang === 'en'" class="jp" lang="ja">{{ jp }}</span></h1>
       <p v-if="$slots.sub" class="sub"><slot name="sub"></slot></p>
     </div>
     <div v-if="$slots.default" class="tools"><slot></slot></div>
@@ -9,8 +9,10 @@
 </template>
 
 <script setup lang="ts">
-// The top of every page: title, its Japanese name, one line of context, and
+// The top of every page: title, its Japanese name when the app is in English, one line of context, and
 // the page's controls on the right.
+import { lang } from "../lang";
+
 defineProps<{ title: string; jp?: string }>();
 </script>
 

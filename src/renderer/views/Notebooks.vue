@@ -1,13 +1,13 @@
 <template>
   <div class="page">
-    <PageHead title="Notebooks" jp="研究帖">
-      <button type="button" class="btn" @click="weekly">This week's report</button>
-      <button type="button" class="btn primary" @click="newPage">New page</button>
+    <PageHead :title="$t('common.notebooks')" jp="研究帖">
+      <button type="button" class="btn" @click="weekly">{{ $t("notebooks.thisWeeksReport") }}</button>
+      <button type="button" class="btn primary" @click="newPage">{{ $t("notebooks.newPage") }}</button>
     </PageHead>
     <div class="nb">
     <aside class="list">
       <div v-for="(ps, name) in grouped" :key="name" class="group">
-        <div class="gname serif">{{ name }}</div>
+        <div class="gname serif">{{ notebookName(String(name)) }}</div>
         <a
           v-for="p in ps"
           :key="p.id"
@@ -20,24 +20,24 @@
 
     <section v-if="page" class="editor-col">
       <div class="title-row">
-        <input v-model="page.title" class="title-input serif" aria-label="Page title" @change="save" />
-        <input v-model="page.notebook" class="nb-input" aria-label="Notebook" list="nb-names" @change="save" />
-        <datalist id="nb-names"><option v-for="n in Object.keys(grouped)" :key="n" :value="n"></option></datalist>
+        <input v-model="page.title" class="title-input serif" :aria-label="$t('notebooks.pageTitle')" @change="save" />
+        <input :value="notebookName(page.notebook)" class="nb-input" :aria-label="$t('common.notebook')" list="nb-names" @change="rename" />
+        <datalist id="nb-names"><option v-for="n in Object.keys(grouped)" :key="n" :value="notebookName(n)"></option></datalist>
         <div class="modes">
-          <button type="button" class="btn small" :class="{ on: mode === 'edit' }" @click="mode = 'edit'">Edit</button>
-          <button type="button" class="btn small" :class="{ on: mode === 'split' }" @click="mode = 'split'">Split</button>
-          <button type="button" class="btn small" :class="{ on: mode === 'view' }" @click="mode = 'view'">Read</button>
-          <button type="button" class="btn small danger" @click="remove">Delete</button>
+          <button type="button" class="btn small" :class="{ on: mode === 'edit' }" @click="mode = 'edit'">{{ $t("notebooks.edit") }}</button>
+          <button type="button" class="btn small" :class="{ on: mode === 'split' }" @click="mode = 'split'">{{ $t("notebooks.split") }}</button>
+          <button type="button" class="btn small" :class="{ on: mode === 'view' }" @click="mode = 'view'">{{ $t("notebooks.read") }}</button>
+          <button type="button" class="btn small danger" @click="remove">{{ $t("common.delete") }}</button>
         </div>
       </div>
-      <div class="muted saved">{{ saving ? "Saving…" : dirty ? "Unsaved" : "Saved" }}</div>
+      <div class="muted saved">{{ saving ? $t("common.saving") : dirty ? $t("notebooks.unsaved") : $t("notebooks.saved") }}</div>
       <div class="panes" :class="mode">
         <div v-if="mode !== 'view'" class="edit">
           <div class="insert">
-            <span class="cap">Insert</span>
-            <button type="button" class="btn small" @click="insert(':::shogi-view{game=1 ply=0}\n:::')">Board from game</button>
-            <button type="button" class="btn small" @click="insert(':::shogi-view{move=0}\nposition startpos moves 7g7f 3c3d\n:::')">Board from moves</button>
-            <button type="button" class="btn small" @click="insert(':kifu[game:1]{start=1 stop=20}')">Move excerpt</button>
+            <span class="cap">{{ $t("notebooks.insert") }}</span>
+            <button type="button" class="btn small" @click="insert(':::shogi-view{game=1 ply=0}\n:::')">{{ $t("notebooks.boardFromGame") }}</button>
+            <button type="button" class="btn small" @click="insert(':::shogi-view{move=0}\nposition startpos moves 7g7f 3c3d\n:::')">{{ $t("notebooks.boardFromMoves") }}</button>
+            <button type="button" class="btn small" @click="insert(':kifu[game:1]{start=1 stop=20}')">{{ $t("notebooks.moveExcerpt") }}</button>
           </div>
           <textarea ref="ta" v-model="page.body" spellcheck="false" @input="dirty = true" @blur="save"></textarea>
         </div>
@@ -48,12 +48,12 @@
             <StudyBlock v-else-if="b.type === 'study'" :id="b.id" />
             <NoteBoard v-else kind="kifu" :attrs="b.attrs" :ref-name="b.ref" />
           </template>
-          <div v-if="!blocks.length" class="empty">Empty page. Write Markdown, or use “Add to notebook” from a game or card.</div>
+          <div v-if="!blocks.length" class="empty">{{ $t("notebooks.emptyPageWriteMarkdownOr") }}</div>
         </article>
       </div>
     </section>
     <section v-else class="editor-col">
-      <div class="empty">Pick a page, or make a new one. Positions from games and cards land here via “Add to notebook”.</div>
+      <div class="empty">{{ $t("notebooks.pickAPageOrMake") }}</div>
     </section>
     </div>
   </div>
@@ -67,6 +67,7 @@ import { go, route } from "../router";
 import { Block, parseNotebook } from "../notebook";
 import NoteBoard from "../components/NoteBoard.vue";
 import StudyBlock from "../components/StudyBlock.vue";
+import { notebookName, storedNotebook, t } from "../lang";
 
 const pages = ref<PageSummary[]>([]);
 const page = ref<Page | null>(null);
@@ -113,6 +114,10 @@ watch(
 );
 const blockKey = (b: Block) => (b.type === "md" ? b.html.length : JSON.stringify(b));
 
+function rename(e: Event) {
+  page.value!.notebook = storedNotebook((e.target as HTMLInputElement).value);
+  save();
+}
 async function save() {
   if (!page.value) return;
   saving.value = true;
@@ -132,7 +137,7 @@ onUnmounted(() => {
 });
 
 async function newPage() {
-  const p = await api.post<Page>("/api/pages", { title: "New page", notebook: page.value?.notebook ?? "Notes", body: "" });
+  const p = await api.post<Page>("/api/pages", { title: t("notebooks.newPage"), notebook: page.value?.notebook ?? "Notes", body: "" });
   await loadList();
   mode.value = "split";
   go(`notes/${p.id}`);
@@ -144,9 +149,9 @@ async function weekly() {
   go(`notes/${p.id}`);
 }
 async function remove() {
-  if (!page.value || !confirm(`Delete page "${page.value.title}"?`)) return;
+  if (!page.value || !confirm(t("notebooks.deletePage", { title: page.value.title }))) return;
   await api.del(`/api/pages/${page.value.id}`);
-  toast("Page deleted");
+  toast(t("notebooks.pageDeleted"));
   page.value = null;
   await loadList();
   go("notes");

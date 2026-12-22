@@ -2,6 +2,7 @@
 // https://github.com/Crossing-Void/tsume-shogi: one folder per mate length
 // ("3/12.kif" is a 3手詰). Nothing of such a repository ships with the app; the
 // user asks for it and it goes into their own database.
+import { t } from "../lang.js";
 import { EventEmitter } from "node:events";
 import { decodeText } from "../../core/encode.js";
 import { parseTsume, Tsume } from "../tsume.js";
@@ -65,16 +66,16 @@ export class GithubTsume extends EventEmitter {
 
   private async run(repo: string) {
     const res = await this.get(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`);
-    if (res.status === 404) throw new Error(`GitHub has no public repository ${repo}`);
-    if (res.status === 403 || res.status === 429) throw new Error("GitHub is limiting requests; try again in an hour");
-    if (!res.ok) throw new Error(`GitHub returned HTTP ${res.status}`);
+    if (res.status === 404) throw new Error(t("server.githubHasNoPublicRepository", { repo }));
+    if (res.status === 403 || res.status === 429) throw new Error(t("server.githubIsLimitingRequestsTry"));
+    if (!res.ok) throw new Error(t("server.githubReturnedHttp", { status: res.status }));
     const tree = (await res.json()) as { sha: string; tree: { path: string; type: string }[] };
     const have = this.tsume.sources(repo);
     const files = tree.tree
       .filter((f) => f.type === "blob" && /\.(kifu?|ki2|csa|jkf)$/i.test(f.path) && !have.has(f.path))
       .map((f) => f.path)
       .sort((a, b) => lengthFromPath(a) - lengthFromPath(b) || a.localeCompare(b, "en", { numeric: true }));
-    if (!files.length && !have.size) throw new Error(`${repo} has no kifu files`);
+    if (!files.length && !have.size) throw new Error(t("server.hasNoKifuFiles", { repo }));
     this.state.total = files.length;
     let next = 0;
     let failures = 0;
@@ -102,7 +103,7 @@ export class GithubTsume extends EventEmitter {
       }
     };
     await Promise.all(Array.from({ length: PARALLEL }, worker));
-    if (failures >= MAX_FAILURES) throw new Error("The connection to GitHub was lost. Import again to go on from here.");
+    if (failures >= MAX_FAILURES) throw new Error(t("server.theConnectionToGithubWas"));
   }
 
   stop() {

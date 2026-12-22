@@ -3,6 +3,7 @@
 // nothing is said.
 import { Color, Move, Piece, PieceType, Position, Square, formatMove, pieceTypeToStringForMove } from "tsshogi";
 
+import { translator, type Translate } from "./i18n.js";
 import { passedPosition } from "./threat.js";
 
 export type WhyKind = "tsumero" | "mate" | "missed-mate" | "hanging" | "unguarded" | "fork" | "material" | "best-check" | "best-fork" | "best-takes";
@@ -98,7 +99,7 @@ function forkInLine(steps: Step[]): Square[] {
 }
 
 const listPieces = (ts: PieceType[]) => ts.map(pieceText).join("・");
-const listTargets = (pos: Position, sqs: Square[]) => sqs.map((s) => `${squareText(s)}${pieceText(pos.board.at(s)!.type)}`).join(" and ");
+const listTargets = (t: Translate, pos: Position, sqs: Square[]) => sqs.map((s) => `${squareText(s)}${pieceText(pos.board.at(s)!.type)}`).join(t("why.and"));
 
 export type WhyInput = {
   /** The position the move was played in, and the move. */
@@ -116,7 +117,7 @@ export type WhyInput = {
 };
 
 /** At most three facts, the most telling first. Empty when nothing can be said for sure. */
-export function explainMistake(w: WhyInput): WhyFact[] {
+export function explainMistake(w: WhyInput, t: Translate = translator("en")): WhyFact[] {
   const line = replay(w.sfen, [w.played, ...w.replyPv.split(" ").filter(Boolean)]);
   const best = replay(w.sfen, w.bestPv.split(" ").filter(Boolean));
   if (!line.length) return [];
@@ -127,13 +128,15 @@ export function explainMistake(w: WhyInput): WhyFact[] {
   const out: WhyFact[] = [];
   const text = (s: Step) => formatMove(s.before, s.move);
 
-  if (w.mateMissed && best.length) out.push({ kind: "missed-mate", text: `${mark(me)} had a mate in ${w.mateMissed}, starting with ${text(best[0])}.` });
+  if (w.mateMissed && best.length) out.push({ kind: "missed-mate", text: t("why.hadAMateInStarting", { mark: mark(me), mateMissed: w.mateMissed, text: text(best[0]) }) });
   const passed = w.tsumero ? passedPosition(w.sfen) : null;
   const threat = passed ? replay(passed, w.tsumero!.split(" ")) : [];
   if (threat.length) {
-    out.push({ kind: "tsumero", text: `${mark(me)} was under 詰めろ and this didn't stop it: ${mark(you)} threatened mate in ${threat.length} with ${text(threat[0])}.` });
+    out.push({ kind: "tsumero", text: t("why.wasUnderAndThisDidnt", { mark: mark(me), mark2: mark(you), threat: threat.length, text: text(threat[0]) }) });
   }
-  if (w.mateAllowed) out.push({ kind: "mate", text: `It lets ${mark(you)} mate in ${w.mateAllowed}${reply ? `, starting with ${text(reply)}` : ""}.` });
+  if (w.mateAllowed) out.push({ kind: "mate", text: reply
+        ? t("why.itLetsMateInStarting", { mark: mark(you), mateAllowed: w.mateAllowed, text: text(reply) })
+        : t("why.itLetsMateIn", { mark: mark(you), mateAllowed: w.mateAllowed }) });
 
   if (!w.mateAllowed && reply) {
     const taken = reply.move.capturedPieceType;
@@ -142,18 +145,20 @@ export function explainMistake(w: WhyInput): WhyFact[] {
       const where = `${squareText(reply.move.to)}${pieceText(taken)}`;
       const guarded = played.move.from instanceof Square && !played.move.to.equals(reply.move.to) && attackers(played.before, reply.move.to, me).some((s) => s.equals(played.move.from as Square));
       const alone = !attackers(played.after, reply.move.to, me).length;
-      if (guarded && alone) out.push({ kind: "unguarded", text: `The piece that moved was the only one guarding ${where}: ${text(reply)} takes it for nothing.` });
-      else out.push({ kind: "hanging", text: `${text(reply)} takes ${where} and can't be recaptured.` });
+      if (guarded && alone) out.push({ kind: "unguarded", text: t("why.thePieceThatMovedWas", { where, text: text(reply) }) });
+      else out.push({ kind: "hanging", text: t("why.takesAndCantBeRecaptured", { text: text(reply), where }) });
     }
     const fork = forkInLine(line.slice(1));
-    if (fork.length) out.push({ kind: "fork", text: `${text(reply)} is a fork (両取り) of ${listTargets(reply.after, fork)}.` });
+    if (fork.length) out.push({ kind: "fork", text: t("why.isAForkOf", { text: text(reply), listTargets: listTargets(t, reply.after, fork) }) });
 
     const got = material(line, me);
     // Compare with the best line, so a loss that was coming anyway isn't blamed on this move.
     if (got.lost.length && line.length > 2 && best.length > 1 && material(best, me).net - got.net >= MATERIAL_GAP && got.net < 0) {
       const first = got.lost.length === 1 && !got.won.length && out.some((f) => f.kind === "hanging" || f.kind === "unguarded");
       if (!first) {
-        out.push({ kind: "material", text: `In the engine's line ${mark(me)} loses ${listPieces(got.lost)}${got.won.length ? ` for ${listPieces(got.won)}` : ""} within ${got.moves} moves.` });
+        out.push({ kind: "material", text: got.won.length
+          ? t("why.inTheEnginesLineLoses", { mark: mark(me), listPieces: listPieces(got.lost), listPieces2: listPieces(got.won), moves: got.moves })
+          : t("why.inTheEnginesLineLoses2", { mark: mark(me), listPieces: listPieces(got.lost), moves: got.moves }) });
       }
     }
   }
@@ -162,9 +167,9 @@ export function explainMistake(w: WhyInput): WhyFact[] {
     const b = best[0];
     const fork = forkInLine(best);
     const takes = b.move.capturedPieceType;
-    if (fork.length) out.push({ kind: "best-fork", text: `The best move ${text(b)} was a fork (両取り) of ${listTargets(b.after, fork)}.` });
-    else if (takes && VALUE[takes] > VALUE.pawn && !canTake(b.after, b.move.to)) out.push({ kind: "best-takes", text: `The best move ${text(b)} took ${pieceText(takes)} for nothing.` });
-    else if (b.after.checked) out.push({ kind: "best-check", text: `The best move ${text(b)} was check.` });
+    if (fork.length) out.push({ kind: "best-fork", text: t("why.theBestMoveWasA", { text: text(b), listTargets: listTargets(t, b.after, fork) }) });
+    else if (takes && VALUE[takes] > VALUE.pawn && !canTake(b.after, b.move.to)) out.push({ kind: "best-takes", text: t("why.theBestMoveTookFor", { text: text(b), pieceText: pieceText(takes) }) });
+    else if (b.after.checked) out.push({ kind: "best-check", text: t("why.theBestMoveWasCheck", { text: text(b) }) });
   }
   return out.slice(0, 3);
 }

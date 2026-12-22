@@ -1,5 +1,6 @@
 // A few plain-language observations for the dashboard, drawn from the stats.
 // Each one only appears when the numbers are big enough to mean something.
+import { t } from "./lang.js";
 import type { computeStats } from "./stats.js";
 
 type Stats = ReturnType<typeof computeStats>;
@@ -16,7 +17,7 @@ export function insightsFromStats(s: Stats, cards: { leeches: number }): Insight
   if (weakest && overall !== null && weakest.winRate! <= overall - 10) {
     out.push({
       kind: "opening",
-      text: `${weakest.name} is your weakest opening: ${weakest.wins}勝 ${weakest.losses}敗 (${pct(weakest.winRate!)}), against ${pct(overall)} overall.`,
+      text: t("insights.isYourWeakestOpeningAgainst", { weakest: weakest.name, wins: weakest.wins, losses: weakest.losses, pct: pct(weakest.winRate!), pct2: pct(overall) }),
       link: `#/library?opening=${encodeURIComponent(weakest.name)}`,
     });
   }
@@ -25,7 +26,7 @@ export function insightsFromStats(s: Stats, cards: { leeches: number }): Insight
   if (nemesis && overall !== null && nemesis.winRate! <= overall - 10) {
     out.push({
       kind: "opponent-opening",
-      text: `You score ${pct(nemesis.winRate!)} against ${nemesis.name} (${nemesis.wins}勝 ${nemesis.losses}敗).`,
+      text: t("insights.youScoreAgainst", { pct: pct(nemesis.winRate!), nemesis: nemesis.name, wins: nemesis.wins, losses: nemesis.losses }),
       link: `#/library?opening=${encodeURIComponent(nemesis.name)}`,
     });
   }
@@ -37,7 +38,7 @@ export function insightsFromStats(s: Stats, cards: { leeches: number }): Insight
     if (worst.avgLoss! >= best.avgLoss! * 1.5 && worst.avgLoss! >= 0.5) {
       out.push({
         kind: "phase",
-        text: `You lose the most in ${PHASE[worst.phase as keyof typeof PHASE]}: ${worst.avgLoss!.toFixed(1)} points a move, against ${best.avgLoss!.toFixed(1)} in ${PHASE[best.phase as keyof typeof PHASE]}.`,
+        text: t("insights.youLoseTheMostIn", { phase: PHASE[worst.phase as keyof typeof PHASE], avgLoss: worst.avgLoss!.toFixed(1), avgLoss2: best.avgLoss!.toFixed(1), phase2: PHASE[best.phase as keyof typeof PHASE] }),
         link: "#/stats",
       });
     }
@@ -50,10 +51,10 @@ export function insightsFromStats(s: Stats, cards: { leeches: number }): Insight
   if (fast && fast.moves >= 20 && restMoves >= 20 && fast.mistakeRate !== null) {
     const restRate = (restMistakes / restMoves) * 100;
     if (fast.mistakeRate >= 1 && fast.mistakeRate >= restRate * 2) {
-      const times = restRate > 0 ? `${(fast.mistakeRate / restRate).toFixed(1)}×` : "far more";
+      const times = restRate > 0 ? `${(fast.mistakeRate / restRate).toFixed(1)}×` : t("insights.farMore");
       out.push({
         kind: "time",
-        text: `Moves played in under 5 seconds become 悪手 ${times} as often as the rest (${fast.mistakeRate.toFixed(1)}% vs ${restRate.toFixed(1)}%).`,
+        text: t("insights.movesPlayedInUnder5", { times, mistakeRate: fast.mistakeRate.toFixed(1), restRate: restRate.toFixed(1) }),
         link: "#/stats",
       });
     }
@@ -63,7 +64,7 @@ export function insightsFromStats(s: Stats, cards: { leeches: number }): Insight
   if (recent !== null && overall !== null && Math.abs(recent - overall) >= 10) {
     out.push({
       kind: "trend",
-      text: recent > overall ? `In form: ${pct(recent)} over your last 20 games, up from ${pct(overall)} overall.` : `A dip: ${pct(recent)} over your last 20 games, below your ${pct(overall)} overall.`,
+      text: recent > overall ? t("insights.inFormOverYourLast", { pct: pct(recent), pct2: pct(overall) }) : t("insights.aDipOverYourLast", { pct: pct(recent), pct2: pct(overall) }),
       link: "#/stats",
     });
   }
@@ -73,7 +74,7 @@ export function insightsFromStats(s: Stats, cards: { leeches: number }): Insight
     const last = c.blown[0];
     out.push({
       kind: "conversion",
-      text: `You won ${c.converted} of the ${c.winning} games where you were clearly winning (${pct(c.conversionRate)}). Playing out the positions you let slip helps.`,
+      text: t("insights.youWonOfTheGames", { converted: c.converted, winning: c.winning, pct: pct(c.conversionRate) }),
       link: last ? `#/game/${last.id}?ply=${last.slipPly - 1}` : "#/stats",
     });
   }
@@ -81,7 +82,7 @@ export function insightsFromStats(s: Stats, cards: { leeches: number }): Insight
   if (cards.leeches > 0) {
     out.push({
       kind: "leeches",
-      text: `${cards.leeches} card${cards.leeches === 1 ? " keeps" : "s keep"} failing. Writing down the idea behind ${cards.leeches === 1 ? "it" : "them"} helps more than drilling.`,
+      text: t("insights.cardKeepsFailingWritingDown", { leeches: cards.leeches }, cards.leeches),
       link: "#/review",
     });
   }

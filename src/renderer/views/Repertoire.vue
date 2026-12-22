@@ -1,18 +1,18 @@
 <template>
   <div class="page">
-    <PageHead title="Opening drill" jp="定跡ドリル">
-      <template #sub>The opening positions you reach most, with you to move. Play the move you want to play there.</template>
+    <PageHead :title="$t('common.openingDrill')" jp="定跡ドリル">
+      <template #sub>{{ $t("repertoire.theOpeningPositionsYouReach") }}</template>
       <div class="seg">
         <button type="button" class="btn small" :class="{ on: side === 'black' }" @click="side = 'black'">☗ 先手</button>
         <button type="button" class="btn small" :class="{ on: side === 'white' }" @click="side = 'white'">☖ 後手</button>
       </div>
-      <label class="muted small"><input v-model="problemsOnly" type="checkbox" /> Only where my usual move is weak</label>
-      <a class="btn" href="#/explorer">Openings</a>
+      <label class="muted small"><input v-model="problemsOnly" type="checkbox" /> {{ $t("repertoire.onlyWhereMyUsualMove") }}</label>
+      <a class="btn" href="#/explorer">{{ $t("repertoire.openings") }}</a>
     </PageHead>
 
-    <div v-if="positions === null" class="empty">Loading…</div>
+    <div v-if="positions === null" class="empty">{{ $t("common.loading") }}</div>
     <div v-else-if="!queue.length" class="empty">
-      Nothing to drill yet. Positions show up once you have reached them in at least two analysed games as {{ side === "black" ? "先手" : "後手" }}<template v-if="problemsOnly">, and your usual move there is weak</template>.
+      {{ $t("repertoire.nothingToDrillYetPositions", { side: side === "black" ? "先手" : "後手" }) }}<template v-if="problemsOnly">{{ $t("repertoire.andYourUsualMoveThere") }}</template>.
     </div>
     <div v-else class="layout">
       <div>
@@ -30,26 +30,26 @@
         <section class="panel box">
           <div class="row spread">
             <span class="serif">{{ index + 1 }} / {{ queue.length }}</span>
-            <span class="muted small">{{ right }} right · {{ wrong }} wrong</span>
+            <span class="muted small">{{ $t("repertoire.rightWrong", { right, wrong }) }}</span>
           </div>
-          <div class="muted small">Reached in {{ pos.count }} of your games · move {{ pos.ply + 1 }}</div>
-          <div v-if="!answer" class="prompt">Your move.</div>
+          <div class="muted small">{{ $t("repertoire.reachedInOfYourGames", { count: pos.count, ply: pos.ply + 1 }) }}</div>
+          <div v-if="!answer" class="prompt">{{ $t("common.yourMove") }}</div>
           <template v-else>
-            <div class="verdict" :class="ok ? 'good' : 'bad'">{{ ok ? "✓ Good" : "✗ Not one of the good moves here" }}: {{ answerText }}</div>
-            <div class="cap">Good moves</div>
+            <div class="verdict" :class="ok ? 'good' : 'bad'"><Icon :name="ok ? 'check' : 'close'" />{{ ok ? $t("repertoire.good") : $t("repertoire.notOneOfTheGood") }}: {{ answerText }}</div>
+            <div class="cap">{{ $t("repertoire.goodMoves") }}</div>
             <div v-for="a in pos.accepted" :key="a.usi" class="mv">
               <span class="serif">{{ a.text }}</span>
-              <span class="tag">{{ { book: "定跡 book", engine: "engine best", yours: "you play it well" }[a.why] }}</span>
+              <span class="tag">{{ { book: $t("repertoire.openingBook"), engine: $t("repertoire.engineBest"), yours: $t("repertoire.youPlayItWell") }[a.why] }}</span>
             </div>
-            <div class="cap">What you have played</div>
+            <div class="cap">{{ $t("repertoire.whatYouHavePlayed") }}</div>
             <div v-for="m in pos.played" :key="m.usi" class="mv">
               <span class="serif">{{ m.text }}</span>
-              <span class="muted small">{{ m.count }}× · {{ m.avgLoss != null ? `avg −${m.avgLoss.toFixed(1)}` : "not analysed" }}</span>
-              <span v-if="!m.good" class="mark l2">weak</span>
+              <span class="muted small">{{ m.count }}× · {{ m.avgLoss != null ? $t("repertoire.avg", { avgLoss: m.avgLoss.toFixed(1) }) : $t("common.notAnalysed") }}</span>
+              <span v-if="!m.good" class="mark l2">{{ $t("repertoire.weak") }}</span>
             </div>
             <div class="row">
-              <button type="button" class="btn primary" @click="next">Next →</button>
-              <a class="btn small" :href="`#/explorer?sfen=${encodeURIComponent(pos.sfen)}&side=${side}`">Open in explorer</a>
+              <button type="button" class="btn primary" @click="next">{{ $t("common.next") }}<Icon name="arrow_forward" /></button>
+              <a class="btn small" :href="`#/explorer?sfen=${encodeURIComponent(pos.sfen)}&side=${side}`">{{ $t("repertoire.openInExplorer") }}</a>
             </div>
           </template>
         </section>
@@ -65,6 +65,7 @@ import { Position, formatMove } from "tsshogi";
 import PageHead from "../components/PageHead.vue";
 import { api } from "../api";
 import ShogiBoard from "../components/ShogiBoard.vue";
+import Icon from "../components/Icon.vue";
 
 type Move = { usi: string; text: string; count: number; avgLoss: number | null; good: boolean };
 type Pos = { sfen: string; count: number; ply: number; played: Move[]; accepted: { usi: string; text: string; why: string }[]; problem: boolean };

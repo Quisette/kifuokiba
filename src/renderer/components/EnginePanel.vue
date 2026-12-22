@@ -6,27 +6,27 @@
         <span class="muted" style="font-size: 13px">{{ evalText(ply.score, ply.mate) }} · {{ ply.situation }}</span>
       </div>
       <div v-if="next && (next.level || next.missed)" class="played">
-        Next: <b class="serif">{{ next.text }}</b>
-        <span v-if="next.level" class="mark" :class="'l' + next.level">{{ next.label }}</span>
-        <span v-if="next.missed" class="mark l4">{{ next.missed === "mate" ? "詰み逃し" : "勝ち逃し" }}</span>
-        <span class="muted">−{{ next.loss?.toFixed(1) }} pts</span>
+        {{ $t("enginePanel.next") }} <b class="serif">{{ next.text }}</b>
+        <span v-if="next.level" class="mark" :class="'l' + next.level">{{ term(next.label) }}</span>
+        <span v-if="next.missed" class="mark l4">{{ next.missed === "mate" ? $t("common.missedMate") : $t("common.missedWin") }}</span>
+        <span class="muted">{{ $t("common.pts", { loss: next.loss?.toFixed(1) }) }}</span>
       </div>
-      <div v-if="next?.missedThreat" class="missed-threat">Ignores the threat <b class="serif">{{ next.threatText }}</b>, which is the best reply.</div>
-      <div v-if="ply.pvText" class="pv">最善 {{ ply.pvText }}</div>
+      <div v-if="next?.missedThreat" class="missed-threat">{{ $t("enginePanel.ignoresTheThreat") }} <b class="serif">{{ next.threatText }}</b>{{ $t("enginePanel.whichIsTheBestReply") }}</div>
+      <div v-if="ply.pvText" class="pv">{{ $t("common.best") }} {{ ply.pvText }}</div>
     </template>
-    <div v-else class="muted" style="margin-top: 6px">No evaluation for this position yet.</div>
+    <div v-else class="muted" style="margin-top: 6px">{{ $t("enginePanel.noEvaluationForThisPosition") }}</div>
     <div v-if="multi.length" class="multipv">
       <div v-for="l in multi" :key="l.multipv" class="mrow">
         <span>{{ l.multipv }}. {{ l.text.split(" ")[0] }}</span>
         <span class="muted">{{ evalText(l.score ?? null, l.mate ?? null) }}</span>
       </div>
-      <div v-if="multiDepth" class="muted mdepth">depth {{ multiDepth }}{{ multiBusy ? " · thinking…" : "" }}</div>
+      <div v-if="multiDepth" class="muted mdepth">{{ $t("enginePanel.depth", { multiDepth, multiBusy: multiBusy ? $t("enginePanel.thinking") : "" }) }}</div>
     </div>
     <div class="row" style="margin-top: 10px">
-      <button v-if="multiBusy" type="button" class="btn small" @click="stopCandidates">Stop</button>
-      <button v-else type="button" class="btn small" @click="candidates">Candidate moves</button>
-      <button type="button" class="btn small" :disabled="mateBusy" title="Ask the engine for a forced mate from this position" @click="mateCheck">
-        {{ mateBusy ? "Searching…" : "詰みチェック Mate?" }}
+      <button v-if="multiBusy" type="button" class="btn small" @click="stopCandidates">{{ $t("common.stop") }}</button>
+      <button v-else type="button" class="btn small" @click="candidates">{{ $t("enginePanel.candidateMoves") }}</button>
+      <button type="button" class="btn small" :disabled="mateBusy" :title="$t('enginePanel.askTheEngineForA')" @click="mateCheck">
+        {{ mateBusy ? $t("enginePanel.searching") : $t("enginePanel.mate") }}
       </button>
     </div>
     <ThreatCheck :sfen="ply.sfen" @arrow="(a) => emit('threat', a)" />
@@ -34,11 +34,11 @@
       <template v-if="mateResult.status === 'mate'">
         <b>{{ mateResult.moves.length }}手詰</b> <span class="serif">{{ mateResult.text }}</span>
       </template>
-      <template v-else-if="mateResult.status === 'nomate'">No forced mate found in {{ MATE_SECONDS }}s.</template>
-      <template v-else-if="mateResult.status === 'timeout'">Ran out of time ({{ MATE_SECONDS }}s) without an answer.</template>
-      <template v-else>This engine has no mate search.</template>
+      <template v-else-if="mateResult.status === 'nomate'">{{ $t("enginePanel.noForcedMateFoundIn", { mate_seconds: MATE_SECONDS }) }}</template>
+      <template v-else-if="mateResult.status === 'timeout'">{{ $t("enginePanel.ranOutOfTimeS", { mate_seconds: MATE_SECONDS }) }}</template>
+      <template v-else>{{ $t("enginePanel.thisEngineHasNoMate") }}</template>
     </div>
-    <div v-if="engineName" class="muted small">Analysed by {{ engineName }}</div>
+    <div v-if="engineName" class="muted small">{{ $t("enginePanel.analysedBy", { engineName }) }}</div>
   </div>
 </template>
 
@@ -50,6 +50,7 @@ import { computed, onUnmounted, ref, watch } from "vue";
 import { api, evalText, Ply, toast, winRate } from "../api";
 import { liveSearch } from "../live";
 import ThreatCheck from "./ThreatCheck.vue";
+import { term } from "../lang";
 
 export type CandidateLine = { multipv: number; pv: string[]; text: string; score?: number; mate?: number; scoreSide?: number };
 

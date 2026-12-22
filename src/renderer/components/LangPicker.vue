@@ -1,12 +1,12 @@
 <template>
-  <div class="langs" role="group" aria-label="言語 Language">
-    <button v-for="l in LANGS" :key="l.id" type="button" class="btn small" :class="{ on: l.id === lessonLang }" :aria-pressed="l.id === lessonLang" :lang="l.html" @click="setLessonLang(l.id)">{{ l.name }}</button>
+  <div class="langs" role="group" aria-label="言語 Language 語言">
+    <button v-for="l in LANGS" :key="l.id" type="button" class="btn small" :class="{ on: l.id === lang }" :aria-pressed="l.id === lang" :lang="l.html" @click="setLang(l.id)">{{ l.name }}</button>
   </div>
 </template>
 
 <script setup lang="ts">
-// Chooses the language of the learning pages.
-import { LANGS, lessonLang, setLessonLang } from "../lessonLang";
+// Chooses the language of the app.
+import { lang, LANGS, setLang } from "../lang";
 </script>
 
 <style scoped>

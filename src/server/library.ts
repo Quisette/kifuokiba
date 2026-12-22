@@ -1,3 +1,4 @@
+import { t } from "./lang.js";
 import { createHash } from "node:crypto";
 import { Move, Position, Record, formatPV } from "tsshogi";
 import { Db, sfenKey } from "./db.js";
@@ -99,7 +100,7 @@ export function whyFacts(before: EvaluatedPly, after: EvaluatedPly): WhyFact[] {
     mateMissed: mateFor(after, 1) ? null : mateFor(before, 1),
     mateAllowed: mateFor(before, -1) ? null : mateFor(after, -1),
     tsumero: after.tsumero,
-  });
+  }, t);
 }
 
 /** Games shorter than this are deduplicated by players and date as well as moves. */
@@ -157,7 +158,7 @@ export class Library {
   private importRecord(record: Record, fileName: string, rawText: string): ImportResult {
     const summary = summarizeRecord(record, rawText);
     if (summary.moveCount === 0) {
-      return { status: "error", name: fileName, error: "no moves in record" };
+      return { status: "error", name: fileName, error: t("server.noMovesInRecord") };
     }
     // Moves alone identify a real game across sources, but short games (early
     // resignations, disconnects) collide; tell those apart by players and day.

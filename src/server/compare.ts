@@ -2,6 +2,7 @@
 // the moves where it and the main analysis disagree are listed. The second
 // engine is its own process, so a comparison doesn't wait behind the analysis
 // queue; its evals go into the shared cache under its own name and options.
+import { t } from "./lang.js";
 import { Library } from "./library.js";
 import { optionsKey, UsiEngine } from "./engine/usi.js";
 import { toBlackView } from "./analysis.js";
@@ -67,7 +68,7 @@ export class SecondOpinion {
 
   private async getEngine(): Promise<UsiEngine> {
     const s = this.lib.settings.engine2;
-    if (!s.path) throw new Error("No second engine set. Add one in Settings.");
+    if (!s.path) throw new Error(t("server.noSecondEngineSetAdd"));
     const key = JSON.stringify([s.path, s.options]);
     if (this.engine?.running && this.engineKey === key) return this.engine;
     await this.engine?.quit();

@@ -1,11 +1,11 @@
 <template>
-  <div v-if="!game" class="page"><div class="empty">{{ error || "Loading…" }}</div></div>
+  <div v-if="!game" class="page"><div class="empty">{{ error || $t("common.loading") }}</div></div>
   <div v-else class="page game">
     <header class="title-row">
       <div class="who">
         <h1>
           <span :class="{ me: game.mySide === 'black' }">☗{{ game.black || "先手" }}</span>
-          <span class="vs">対</span>
+          <span class="vs">{{ $t("common.versus") }}</span>
           <span :class="{ me: game.mySide === 'white' }">☖{{ game.white || "後手" }}</span>
         </h1>
         <div class="muted meta">
@@ -15,22 +15,22 @@
         </div>
       </div>
       <div class="actions">
-        <button type="button" class="btn" :disabled="cursor === 0 || variation.length > 0" title="A review card from the position before this move" @click="makeCard">Make card</button>
-        <button type="button" class="btn" @click="notebookOpen = true">Add to notebook</button>
-        <a class="btn primary" :href="boardHref" title="Open this line on a free board to try other moves">Study board</a>
+        <button type="button" class="btn" :disabled="cursor === 0 || variation.length > 0" :title="$t('game.aReviewCardFromThe')" @click="makeCard">{{ $t("game.makeCard") }}</button>
+        <button type="button" class="btn" @click="notebookOpen = true">{{ $t("common.addToNotebook") }}</button>
+        <a class="btn primary" :href="boardHref" :title="$t('game.openThisLineOnA')">{{ $t("common.studyBoard") }}</a>
         <details class="menu">
-          <summary class="btn" aria-label="More actions">More</summary>
+          <summary class="btn" :aria-label="$t('game.moreActions')">{{ $t("common.more") }}</summary>
           <div class="menu-list float" @click="closeMenu">
-            <a :href="`#/practice?sfen=${encodeURIComponent(cur.sfen)}&back=game/${id}`">Play it out against the engine</a>
-            <a :href="`#/guess?game=${id}&ply=${cursor}`">Guess the moves</a>
-            <a :href="`#/recall?game=${id}`">Replay from memory</a>
-            <button type="button" @click="writeReview">Write review note</button>
-            <button type="button" @click="analyse">{{ game.analysis_status === "done" ? "Analyse again" : "Analyse" }}</button>
+            <a :href="`#/practice?sfen=${encodeURIComponent(cur.sfen)}&back=game/${id}`">{{ $t("game.playItOutAgainstThe") }}</a>
+            <a :href="`#/guess?game=${id}&ply=${cursor}`">{{ $t("game.guessTheMoves") }}</a>
+            <a :href="`#/recall?game=${id}`">{{ $t("game.replayFromMemory") }}</a>
+            <button type="button" @click="writeReview">{{ $t("game.writeReviewNote") }}</button>
+            <button type="button" @click="analyse">{{ game.analysis_status === "done" ? $t("game.analyseAgain") : $t("common.analyse") }}</button>
             <hr />
-            <a :href="`/api/games/${id}/export?format=kif`" download>Export KIF (with evals)</a>
-            <a :href="`/api/games/${id}/export?format=csa`" download>Export CSA</a>
-            <a :href="`/api/games/${id}/note?portable=1&download=1`" download title="Markdown with :::shogi-view boards for personal-shogi-note">Export review note (.mdx)</a>
-            <a :href="diagramHref" download>Export this position (.svg)</a>
+            <a :href="`/api/games/${id}/export?format=kif`" download>{{ $t("game.exportKifWithEvals") }}</a>
+            <a :href="`/api/games/${id}/export?format=csa`" download>{{ $t("game.exportCsa") }}</a>
+            <a :href="`/api/games/${id}/note?portable=1&download=1`" download :title="$t('game.markdownWithShogiViewBoards')">{{ $t("game.exportReviewNoteMdx") }}</a>
+            <a :href="diagramHref" download>{{ $t("game.exportThisPositionSvg") }}</a>
           </div>
         </details>
       </div>
@@ -39,7 +39,7 @@
     <div class="layout">
       <section class="board-col">
         <div class="board-wrap">
-          <div class="evalbar" role="img" :aria-label="`Evaluation bar: sente ${barPct.toFixed(0)}%`" :title="`☗ ${barPct.toFixed(0)}%`">
+          <div class="evalbar" role="img" :aria-label="$t('common.evaluationBarSente', { barPct: barPct.toFixed(0) })" :title="`☗ ${barPct.toFixed(0)}%`">
             <span class="w" :style="{ flex: flip ? barPct : 100 - barPct }"></span>
             <span class="b" :style="{ flex: flip ? 100 - barPct : barPct }"></span>
           </div>
@@ -60,48 +60,48 @@
         </div>
         <div class="nav">
           <span class="here serif">
-            <template v-if="variation.length">変化 {{ variationText }}</template>
-            <template v-else>{{ cursor }}手目 {{ cur.text }}</template>
+            <template v-if="variation.length">{{ $t("game.variation") }} {{ variationText }}</template>
+            <template v-else>{{ nth(cursor) }} {{ cur.text }}</template>
           </span>
-          <button type="button" class="btn" aria-label="First move" @click="jump(0)">|◀</button>
-          <button type="button" class="btn" aria-label="Previous move" @click="step(-1)">◀</button>
-          <button type="button" class="btn" aria-label="Next move" @click="step(1)">▶</button>
-          <button type="button" class="btn" aria-label="Last move" @click="jump(game.plies.length - 1)">▶|</button>
-          <button type="button" class="btn bad" :disabled="!prevMistake" title="Previous mistake ([)" @click="prevMistake && jump(prevMistake)">◀ 悪手</button>
-          <button type="button" class="btn bad" :disabled="!nextMistake" title="Next mistake (])" @click="nextMistake && jump(nextMistake)">悪手 ▶</button>
-          <button type="button" class="btn" title="Flip the board (f)" @click="flip = !flip">Flip</button>
+          <button type="button" class="btn" :aria-label="$t('game.firstMove')" @click="jump(0)"><Icon name="first_page" /></button>
+          <button type="button" class="btn" :aria-label="$t('common.previousMove')" @click="step(-1)"><Icon name="chevron_left" /></button>
+          <button type="button" class="btn" :aria-label="$t('common.nextMove')" @click="step(1)"><Icon name="chevron_right" /></button>
+          <button type="button" class="btn" :aria-label="$t('common.lastMove')" @click="jump(game.plies.length - 1)"><Icon name="last_page" /></button>
+          <button type="button" class="btn bad" :disabled="!prevMistake" :title="$t('game.previousMistake')" @click="prevMistake && jump(prevMistake)"><Icon name="chevron_left" />{{ term("悪手") }}</button>
+          <button type="button" class="btn bad" :disabled="!nextMistake" :title="$t('game.nextMistake')" @click="nextMistake && jump(nextMistake)">{{ term("悪手") }}<Icon name="chevron_right" /></button>
+          <button type="button" class="btn" :title="$t('game.flipTheBoardF')" @click="flip = !flip">{{ $t("common.flip") }}</button>
         </div>
-        <WhyFacts v-if="!variation.length && game.plies[cursor]?.why.length" :facts="game.plies[cursor].why" :title="`Why ${game.plies[cursor].text} was a mistake`" />
+        <WhyFacts v-if="!variation.length && game.plies[cursor]?.why.length" :facts="game.plies[cursor].why" :title="$t('game.whyWasAMistake', { cursor: game.plies[cursor].text })" />
         <div v-if="variation.length" class="var">
           <div v-if="activeBranch" class="branch-note">
-            <b>変化 from the file</b>: {{ activeBranch.texts.join(" ") }}
+            <b>{{ $t("game.fromTheFile") }}</b>: {{ activeBranch.texts.join(" ") }}
             <div v-if="activeBranch.comment" class="muted">{{ activeBranch.comment }}</div>
           </div>
           <div>
-            <b>{{ activeBranch ? "Engine on this line" : "Trying your own line" }}</b> from move {{ cursor }}.
-            <span v-if="varEval">Engine: {{ evalText(varEval.score ?? null, varEval.mate ?? null) }} · best {{ varEval.bestText }}</span>
-            <span v-else-if="varBusy" class="muted">evaluating…</span>
+            <b>{{ activeBranch ? $t("game.engineOnThisLine") : $t("game.tryingYourOwnLine") }}</b> {{ $t("game.fromMove", { cursor }) }}
+            <span v-if="varEval">{{ $t("game.engineBest", { evalText: evalText(varEval.score ?? null, varEval.mate ?? null), bestText: varEval.bestText }) }}</span>
+            <span v-else-if="varBusy" class="muted">{{ $t("game.evaluating") }}</span>
           </div>
           <div class="row">
-            <button type="button" class="btn small" @click="variation.pop(); evalVariation()">Undo</button>
-            <button type="button" class="btn small" @click="variation = []">Back to game</button>
+            <button type="button" class="btn small" @click="variation.pop(); evalVariation()">{{ $t("common.undo") }}</button>
+            <button type="button" class="btn small" @click="variation = []">{{ $t("game.backToGame") }}</button>
           </div>
         </div>
         <div class="graph">
           <div class="graph-head">
-            <span class="muted small">Winning chances, ☗ above the line. Click to jump.</span>
+            <span class="muted small">{{ $t("game.winningChancesAboveTheLine") }}</span>
             <span class="row">
-              <button type="button" class="btn small" :class="{ on: mode === 'winrate' }" @click="mode = 'winrate'">Win %</button>
-              <button type="button" class="btn small" :class="{ on: mode === 'cp' }" @click="mode = 'cp'">Eval</button>
+              <button type="button" class="btn small" :class="{ on: mode === 'winrate' }" @click="mode = 'winrate'">{{ $t("game.win") }}</button>
+              <button type="button" class="btn small" :class="{ on: mode === 'cp' }" @click="mode = 'cp'">{{ $t("game.eval") }}</button>
             </span>
           </div>
           <EvalGraph :plies="game.plies" :current="cursor" :mode="mode" @jump="jump" />
-          <div v-if="!hasEvals" class="muted" style="font-size: 12px">No evaluations yet. Analyse the game, or import a kifu that already has eval comments.</div>
+          <div v-if="!hasEvals" class="muted" style="font-size: 12px">{{ $t("game.noEvaluationsYetAnalyseThe") }}</div>
         </div>
       </section>
 
       <section class="panel moves-col">
-        <ol ref="moveList" class="moves" tabindex="0" aria-label="棋譜 Moves">
+        <ol ref="moveList" class="moves" tabindex="0" :aria-label="$t('common.moves2')">
           <li
             v-for="p in game.plies"
             :key="p.ply"
@@ -110,27 +110,27 @@
             @click="jump(p.ply)"
           >
             <span class="n">{{ p.ply || "" }}</span>
-            <span class="m serif">{{ p.ply === 0 ? "開始局面" : p.text }}<b v-if="p.user_mark" class="umark">{{ p.user_mark }}</b></span>
-            <span v-if="p.comment.trim() && p.ply" class="cm" title="Has comment">✎</span>
-            <span v-if="p.level >= 2" class="mark" :class="'l' + p.level">{{ p.label }}</span>
-            <span v-if="bookPlies.has(p.ply)" class="book-mark" title="Opening book move">定</span>
+            <span class="m serif">{{ p.ply === 0 ? $t("common.start") : p.text }}<b v-if="p.user_mark" class="umark">{{ p.user_mark }}</b></span>
+            <span v-if="p.comment.trim() && p.ply" class="cm" :title="$t('game.hasComment')"><Icon name="edit_note" /></span>
+            <span v-if="p.level >= 2" class="mark" :class="'l' + p.level">{{ term(p.label) }}</span>
+            <span v-if="bookPlies.has(p.ply)" class="book-mark" :title="$t('game.openingBookMove')"><Icon name="menu_book" /></span>
             <button
               v-for="(b, bi) in branchPlies.get(p.ply) ?? []"
               :key="'b' + bi"
               type="button"
               class="branch-mark"
-              :title="`Variation in the file: ${b.texts.slice(0, 4).join(' ')}${b.texts.length > 4 ? ' …' : ''}`"
+              :title="$t('game.variationInTheFile', { texts: b.texts.slice(0, 4).join(' '), texts2: b.texts.length > 4 ? ' …' : '' })"
               @click.stop="showBranch(b)"
             >
-              変{{ (branchPlies.get(p.ply)?.length ?? 0) > 1 ? bi + 1 : "" }}
+              <Icon name="account_tree" />{{ (branchPlies.get(p.ply)?.length ?? 0) > 1 ? bi + 1 : "" }}
             </button>
-            <span v-if="p.tsumeroText" class="mark threat" :title="`Overlooked 詰めろ: ${p.tsumeroText}`">詰めろ</span>
-            <span v-else-if="p.missedThreat" class="mark threat" :title="`Missed the threat ${p.threatText}`">狙</span>
-            <span v-if="p.missed" class="mark l4" :title="p.missed === 'mate' ? 'Missed a forced mate' : 'Threw away a won position'">{{ missedLabel(p.missed) }}</span>
+            <span v-if="p.tsumeroText" class="mark threat" :title="$t('game.overlooked', { tsumeroText: p.tsumeroText })">詰めろ</span>
+            <span v-else-if="p.missedThreat" class="mark threat" :title="$t('game.missedTheThreat', { threatText: p.threatText })"><Icon name="visibility" /></span>
+            <span v-if="p.missed" class="mark l4" :title="p.missed === 'mate' ? $t('game.missedAForcedMate') : $t('game.threwAwayAWonPosition')">{{ missedLabel(p.missed) }}</span>
             <span class="ev">{{ p.ply ? evalText(p.score, p.mate) : "" }}</span>
           </li>
         </ol>
-        <div v-if="cursor > 0" class="umarks" role="group" :aria-label="`My mark on move ${cursor}`">
+        <div v-if="cursor > 0" class="umarks" role="group" :aria-label="$t('game.myMarkOnMove', { cursor })">
           <button
             v-for="m in MARKS"
             :key="m"
@@ -145,41 +145,41 @@
           </button>
         </div>
         <div class="comment">
-          <label class="cap" for="cmt">Comment on move {{ cursor }}</label>
-          <textarea id="cmt" v-model="commentDraft" rows="3" placeholder="Your note on this move (saved into the KIF)…" @blur="saveComment"></textarea>
+          <label class="cap" for="cmt">{{ $t("game.commentOnMove", { cursor }) }}</label>
+          <textarea id="cmt" v-model="commentDraft" rows="3" :placeholder="$t('game.yourNoteOnThisMove')" @blur="saveComment"></textarea>
         </div>
       </section>
 
       <section class="side-col">
-        <div class="tabs" role="tablist" aria-label="Side panel">
+        <div class="tabs" role="tablist" :aria-label="$t('game.sidePanel')">
           <button v-for="t in TABS" :key="t.key" type="button" role="tab" :aria-selected="tab === t.key" :class="{ on: tab === t.key }" @click="tab = t.key">{{ t.label }}</button>
         </div>
         <EnginePanel v-show="tab === 'engine'" :ply="cur" :next="next" :engine-name="game.analysis_engine" @lines="(l) => (multi = l)" @threat="(a) => (threat = a)" />
         <SecondOpinion v-show="tab === 'engine'" :game-id="id" @jump="jump" />
 
         <div v-show="tab === 'game'" class="box">
-          <h3>Summary</h3>
+          <h3>{{ $t("game.summary") }}</h3>
           <div class="sum">
-            <div><span class="muted">Accuracy</span> ☗ {{ fmtPct(game.accuracy_black) }} · ☖ {{ fmtPct(game.accuracy_white) }}</div>
-            <div><span class="muted">悪手+</span> ☗ {{ mistakeCount("black") }} · ☖ {{ mistakeCount("white") }}</div>
+            <div><span class="muted">{{ $t("common.accuracy") }}</span> ☗ {{ fmtPct(game.accuracy_black) }} · ☖ {{ fmtPct(game.accuracy_white) }}</div>
+            <div><span class="muted">{{ term("悪手+") }}</span> ☗ {{ mistakeCount("black") }} · ☖ {{ mistakeCount("white") }}</div>
             <div v-if="game.plies.some((p) => p.missed)">
-              <span class="muted">詰み・勝ち逃し</span> ☗ {{ missedCount("black") }} · ☖ {{ missedCount("white") }}
+              <span class="muted">{{ $t("game.matesAndWinsMissed") }}</span> ☗ {{ missedCount("black") }} · ☖ {{ missedCount("white") }}
             </div>
             <div v-if="game.turning_ply">
-              <span class="muted">Turning point</span>
+              <span class="muted">{{ $t("game.turningPoint") }}</span>
               <a href="#" @click.prevent="jump(game.turning_ply!)">{{ game.turning_ply }}手 {{ game.plies[game.turning_ply]?.text }}</a>
             </div>
             <div v-if="bookInfo?.configured && bookInfo.leftBookAt">
-              <span class="muted">Left the book</span>
+              <span class="muted">{{ $t("game.leftTheBook") }}</span>
               <a href="#" @click.prevent="jump(bookInfo.leftBookAt)">{{ bookInfo.leftBookAt }}手 {{ game.plies[bookInfo.leftBookAt]?.text }}</a>
-              <span v-if="bookInfo.alternatives.length" class="muted"> (book: {{ bookInfo.alternatives.map((a) => a.text).join(", ") }})</span>
+              <span v-if="bookInfo.alternatives.length" class="muted"> {{ $t("game.book", { a: bookInfo.alternatives.map((a) => a.text).join(", ") }) }}</span>
             </div>
-            <div><span class="muted">Time used</span> ☗ {{ fmtTime("black") }} · ☖ {{ fmtTime("white") }}</div>
+            <div><span class="muted">{{ $t("game.timeUsed") }}</span> ☗ {{ fmtTime("black") }} · ☖ {{ fmtTime("white") }}</div>
           </div>
         </div>
 
         <div v-show="tab === 'game'" class="panel box">
-          <h3>Opening and castles</h3>
+          <h3>{{ $t("game.openingAndCastles") }}</h3>
           <div class="sum">
             <div v-if="game.classification.opening">{{ game.classification.opening.name }} ({{ game.classification.opening.ply }}手)</div>
             <div v-for="s in sides" :key="s">
@@ -190,57 +190,57 @@
                 <a v-for="c in game.classification.tactics[s]" :key="'t' + c.ply + c.name" href="#" class="tag tactic" @click.prevent="jump(c.ply)">{{ c.name }}</a>
               </div>
             </div>
-            <div v-if="game.strategy_header" class="muted">File says: {{ game.strategy_header }}</div>
+            <div v-if="game.strategy_header" class="muted">{{ $t("game.fileSays", { strategy_header: game.strategy_header }) }}</div>
           </div>
         </div>
 
         <div v-show="tab === 'notes'" class="box">
-          <label for="gnotes"><h3>Notes on this game</h3></label>
-          <textarea id="gnotes" v-model="notesDraft" rows="7" placeholder="What did you learn from this game?" @blur="saveNotes"></textarea>
+          <label for="gnotes"><h3>{{ $t("game.notesOnThisGame") }}</h3></label>
+          <textarea id="gnotes" v-model="notesDraft" rows="7" :placeholder="$t('game.whatDidYouLearnFrom')" @blur="saveNotes"></textarea>
         </div>
         <div v-show="tab === 'notes'" class="panel box">
-          <h3>Tags</h3>
+          <h3>{{ $t("common.tags") }}</h3>
           <div class="tags">
             <span v-for="t in game.tags" :key="t" class="tag">
               #{{ t }}
-              <button type="button" class="x" :aria-label="`Remove tag ${t}`" @click="removeTag(t)">×</button>
+              <button type="button" class="x" :aria-label="$t('game.removeTag', { t })" @click="removeTag(t)"><Icon name="close" /></button>
             </span>
             <form @submit.prevent="addTag">
-              <label class="sr-only" for="newtag">New tag</label>
-              <input id="newtag" v-model="newTag" placeholder="Add a tag" class="tag-input" />
+              <label class="sr-only" for="newtag">{{ $t("game.newTag") }}</label>
+              <input id="newtag" v-model="newTag" :placeholder="$t('game.addATag')" class="tag-input" />
             </form>
           </div>
         </div>
         <div v-if="game.autoTags.length" v-show="tab === 'game'" class="panel box auto-tags">
-          <h3>Strategies and techniques</h3>
-          <p class="muted small">Found by bioshogi. Click one to see it.</p>
+          <h3>{{ $t("game.strategiesAndTechniques") }}</h3>
+          <p class="muted small">{{ $t("game.foundByBioshogiClickOne") }}</p>
           <div v-for="s in sides" :key="s">
-            <b>{{ s === "black" ? "☗" : "☖" }} {{ s === game.mySide ? "me" : (s === "black" ? game.black : game.white) }}</b>
+            <b>{{ s === "black" ? "☗" : "☖" }} {{ s === game.mySide ? $t("game.me") : (s === "black" ? game.black : game.white) }}</b>
             <div class="timeline">
               <template v-for="t in game.autoTags.filter((x) => x.side === s)" :key="t.name">
-                <a v-if="t.ply" href="#" class="tag" :class="t.kind" :title="t.times > 1 ? `${t.times} times, first on move ${t.ply}` : `Move ${t.ply}`" @click.prevent="jump(t.ply)">{{ t.name }}<small>{{ t.ply }}</small></a>
+                <a v-if="t.ply" href="#" class="tag" :class="t.kind" :title="t.times > 1 ? $t('game.timesFirstOnMove', { times: t.times, ply: t.ply }) : $t('game.move', { ply: t.ply })" @click.prevent="jump(t.ply)">{{ t.name }}<small>{{ t.ply }}</small></a>
                 <span v-else class="tag note">{{ t.name }}</span>
               </template>
             </div>
           </div>
         </div>
         <div v-show="tab === 'game'" class="panel box links">
-          <h3>From here</h3>
-          <a v-if="game.opponent" :href="`#/player/${encodeURIComponent(game.opponent || '')}`">My record against {{ game.opponent }}</a>
-          <a href="#" @click.prevent="findPosition">Other games with this position</a>
+          <h3>{{ $t("game.fromHere") }}</h3>
+          <a v-if="game.opponent" :href="`#/player/${encodeURIComponent(game.opponent || '')}`">{{ $t("game.myRecordAgainst", { opponent: game.opponent }) }}</a>
+          <a href="#" @click.prevent="findPosition">{{ $t("game.otherGamesWithThisPosition") }}</a>
           <div v-if="posHits" class="hits">
-            <div v-if="!posHits.length" class="muted">No other games reached it.</div>
-            <a v-for="h in posHits" :key="h.gameId" :href="`#/game/${h.gameId}`" class="tag">#{{ h.gameId }} {{ h.game.black }} vs {{ h.game.white }} ({{ h.ply }}手)</a>
+            <div v-if="!posHits.length" class="muted">{{ $t("game.noOtherGamesReachedIt") }}</div>
+            <a v-for="h in posHits" :key="h.gameId" :href="`#/game/${h.gameId}`" class="tag">{{ $t("game.vs", { gameId: h.gameId, black: h.game.black, white: h.game.white, ply: h.ply }) }}</a>
           </div>
-          <a :href="explorerLink">This position in my openings</a>
+          <a :href="explorerLink">{{ $t("game.thisPositionInMyOpenings") }}</a>
         </div>
 
         <div v-if="similar.length" v-show="tab === 'game'" class="panel box">
-          <h3>Similar games</h3>
+          <h3>{{ $t("game.similarGames") }}</h3>
           <a v-for="g in similar" :key="g.id" :href="`#/game/${g.id}`" class="similar">
             <span class="res" :class="g.myResult || 'none'">{{ resultChar(g.myResult) }}</span>
             <span>{{ g.date.slice(0, 10) }}</span>
-            <span class="muted">vs {{ g.opponent }}</span>
+            <span class="muted">{{ $t("common.vs3", { opponent: g.opponent }) }}</span>
             <span class="muted">{{ g.strategy }}</span>
           </a>
         </div>
@@ -251,7 +251,7 @@
     <AddToNotebook
       v-if="notebookOpen"
       :snippet="notebookSnippet"
-      :default-title="`${game.black} vs ${game.white} ${cursor}手`"
+      :default-title="$t('game.vs2', { black: game.black, white: game.white, cursor })"
       @close="notebookOpen = false"
     />
   </div>
@@ -269,6 +269,8 @@ import AddToNotebook from "../components/AddToNotebook.vue";
 import SecondOpinion from "../components/SecondOpinion.vue";
 import EnginePanel, { CandidateLine } from "../components/EnginePanel.vue";
 import { addLine, emptyTree, formatTree } from "../../core/movetree";
+import { nth, t, term } from "../lang";
+import Icon from "../components/Icon.vue";
 
 const props = defineProps<{ id: number }>();
 const game = ref<GameDetail | null>(null);
@@ -286,9 +288,9 @@ const explorerLink = computed(() => {
 // The board, the move buttons and the eval graph fit one screen together.
 const boardMax = Math.max(360, Math.min(660, window.innerHeight - 400));
 const TABS = [
-  { key: "engine", label: "Engine" },
-  { key: "game", label: "This game" },
-  { key: "notes", label: "Notes" },
+  { key: "engine", label: t("common.engine") },
+  { key: "game", label: t("game.thisGame") },
+  { key: "notes", label: t("common.notes") },
 ] as const;
 const tab = ref<(typeof TABS)[number]["key"]>("engine");
 const flip = ref(false);
@@ -297,7 +299,7 @@ const newTag = ref("");
 const commentDraft = ref("");
 // My own annotation symbols on moves (stored apart from the KIF comment).
 const MARKS = ["!!", "!", "!?", "?!", "?", "??"];
-const MARK_TITLES: Record<string, string> = { "!!": "Brilliant", "!": "Good", "!?": "Interesting", "?!": "Dubious", "?": "Mistake", "??": "Blunder" };
+const MARK_TITLES: Record<string, string> = { "!!": t("game.brilliant"), "!": t("game.good"), "!?": t("game.interesting"), "?!": t("game.dubious"), "?": t("game.mistake"), "??": t("game.blunder") };
 async function setMark(mark: string) {
   const p = cur.value;
   const ply = cursor.value;
@@ -482,7 +484,7 @@ async function evalVariation() {
     varEval.value = { score: r.score, mate: r.mate, bestText: r.lines[0]?.text ?? r.best };
   } catch (e) {
     varEval.value = null;
-    toast(String(e).includes("No engine") ? "Set an engine in Settings to evaluate your own moves" : String(e));
+    toast(String(e).includes(t("game.noEngine")) ? t("game.setAnEngineInSettings") : String(e));
   } finally {
     varBusy.value = false;
   }
@@ -507,12 +509,12 @@ const multi = ref<CandidateLine[]>([]);
 
 const resultText = computed(() => {
   const g = game.value!;
-  const r = g.result === "black" ? "先手勝" : g.result === "white" ? "後手勝" : g.result === "draw" ? "引き分け" : "";
+  const r = g.result === "black" ? t("common.senteWon") : g.result === "white" ? t("common.goteWon") : g.result === "draw" ? t("common.draw") : "";
   return r ? `· ${r}` : "";
 });
 const fmtPct = (v: number | null) => (v == null ? "–" : v.toFixed(0) + "%");
 const missedCount = (side: string) => game.value!.plies.filter((p) => p.side === side && p.missed).length;
-const missedLabel = (m: string) => (m === "mate" ? "詰み逃し" : "勝ち逃し");
+const missedLabel = (m: string) => (m === "mate" ? t("game.missedMateMark") : t("game.missedWinMark"));
 const mistakeCount = (side: string) => game.value!.plies.filter((p) => p.side === side && p.level >= 3).length;
 const fmtTime = (side: string) => {
   const ms = game.value!.plies.filter((p) => p.side === side).reduce((a, p) => a + p.elapsed_ms, 0);
@@ -526,7 +528,7 @@ async function saveComment() {
   if (!game.value || commentDraft.value === cur.value.comment) return;
   await api.put(`/api/games/${props.id}/comments/${cursor.value}`, { comment: commentDraft.value });
   cur.value.comment = commentDraft.value;
-  toast("Comment saved");
+  toast(t("game.commentSaved"));
 }
 async function saveNotes() {
   if (!game.value || notesDraft.value === game.value.notes) return;
@@ -547,7 +549,7 @@ async function removeTag(t: string) {
 async function analyse() {
   try {
     await api.post("/api/analysis", { ids: [props.id], force: true });
-    toast("Analysis queued");
+    toast(t("game.analysisQueued"));
   } catch (e) {
     toast(String(e));
   }
@@ -555,7 +557,7 @@ async function analyse() {
 async function makeCard() {
   try {
     await api.post("/api/cards", { gameId: props.id, ply: cursor.value });
-    toast(`Card made from the position before move ${cursor.value}`);
+    toast(t("game.cardMadeFromThePosition", { cursor: cursor.value }));
     void load();
   } catch (e) {
     toast(String(e));
@@ -590,7 +592,7 @@ const diagramHref = computed(() => {
   const p = cur.value;
   const q = new URLSearchParams({ sfen: p.sfen, download: "1", flip: flip.value ? "1" : "0" });
   if (p.usi) q.set("last", p.usi);
-  if (cursor.value > 0) q.set("caption", `${cursor.value}手目 ${p.text}`);
+  if (cursor.value > 0) q.set("caption", `${nth(cursor.value)} ${p.text}`);
   return "/api/diagram.svg?" + q.toString();
 });
 const notebookSnippet = computed(() => {

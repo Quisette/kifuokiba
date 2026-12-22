@@ -1,5 +1,5 @@
 // Screenshots of the pages against an existing library, for looking at designs.
-// Usage: node test/e2e/shots.mjs <dataDir> <outDir> [light|dark] [width] [route …]
+// Usage: [SHOTS_LANG=ja|en|zh] node test/e2e/shots.mjs <dataDir> <outDir> [light|dark] [width] [route …]
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -12,6 +12,7 @@ const srv = spawn(process.execPath, ["--no-warnings", path.join(root, "dist/serv
 await new Promise((r) => srv.stdout.on("data", (d) => String(d).includes("running at") && r()));
 const browser = await chromium.launch({ executablePath: existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined });
 const page = await browser.newPage({ viewport: { width: Number(width), height: Number(width) < 700 ? 844 : 900 }, colorScheme: scheme });
+if (process.env.SHOTS_LANG) await page.addInitScript((l) => localStorage.setItem("kifu.lang", l), process.env.SHOTS_LANG);
 page.on("pageerror", (e) => console.error("page error:", String(e)));
 const routes = only.length ? only : ["", "library", "game/20?ply=40", "review", "stats", "explorer", "board/1", "notes", "settings", "puzzles", "repertoire", "player/hayate88", "record", "guess?game=20", "drill/1?side=black"];
 for (const r of routes) {

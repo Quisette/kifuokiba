@@ -2,6 +2,7 @@
 // which knows over 500 of them. bioshogi is AGPL-3.0, so nothing of it is in
 // this repository or the app: the user installs it, and it runs as a separate
 // program that we talk to over stdin/stdout, the way we run USI engines.
+import { t } from "./lang.js";
 import { spawn, ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
 import { EventEmitter } from "node:events";
@@ -82,7 +83,7 @@ export class Bioshogi {
     });
     proc.stderr.on("data", (d) => (this.stderr = (this.stderr + String(d)).slice(-2000)));
     proc.stdin.on("error", () => undefined); // a dying process; "close" reports it
-    proc.on("error", (e: NodeJS.ErrnoException) => this.fail(e.code === "ENOENT" ? new Error(`Ruby wasn't found (${proc.spawnfile}). Install Ruby, or set its full path.`) : e));
+    proc.on("error", (e: NodeJS.ErrnoException) => this.fail(e.code === "ENOENT" ? new Error(t("server.rubyWasntFoundInstallRuby", { spawnfile: proc.spawnfile })) : e));
     proc.on("close", () => this.fail(new Error(`bioshogi stopped. ${this.stderr.trim().split("\n").at(-1) ?? ""}`.trim())));
   }
 
@@ -91,7 +92,7 @@ export class Bioshogi {
     const b = new Bioshogi(proc);
     try {
       const r = await b.next(START_TIMEOUT_MS);
-      if (!r.ready) throw new Error(`bioshogi didn't load: ${r.error}. Install its gems too; see the README.`);
+      if (!r.ready) throw new Error(t("server.bioshogiDidntLoadInstallIts", { error: r.error }));
       b.version = r.version ?? "";
       return b;
     } catch (e) {

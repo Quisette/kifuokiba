@@ -1,8 +1,8 @@
 <template>
   <div class="page">
-    <PageHead title="Guess the move" jp="次の一手">
-      <template #sub><template v-if="game">{{ game.black }} vs {{ game.white }} · you guess {{ sideMark(side) }}'s moves</template></template>
-      <a v-if="game" class="btn small" :href="`#/game/${game.id}?ply=${idx}`">Back to the game</a>
+    <PageHead :title="$t('common.guessTheMove')" jp="次の一手">
+      <template #sub><template v-if="game">{{ $t("guess.vsYouGuessSMoves", { black: game.black, white: game.white, sideMark: sideMark(side) }) }}</template></template>
+      <a v-if="game" class="btn small" :href="`#/game/${game.id}?ply=${idx}`">{{ $t("common.backToTheGame") }}</a>
     </PageHead>
     <div v-if="loadError" class="empty">{{ loadError }}</div>
     <div v-else-if="game" class="layout">
@@ -24,46 +24,46 @@
           <div class="status" aria-live="polite">{{ statusText }}</div>
           <div v-if="result" class="result">
             <div :class="['line', result.match ? 'hit' : '']">
-              <span class="who">You</span>
+              <span class="who">{{ $t("common.you") }}</span>
               <span class="move">{{ result.guess.text }}</span>
               <span v-if="result.guess.level" :class="['mark', 'l' + result.guess.level]">{{ LABELS[result.guess.level] }}</span>
               <span class="muted">{{ lossText(result.guess.loss) }}</span>
             </div>
             <div class="line">
-              <span class="who">Game</span>
+              <span class="who">{{ $t("guess.game") }}</span>
               <span class="move">{{ result.played.text }}</span>
               <span v-if="result.played.level" :class="['mark', 'l' + result.played.level]">{{ LABELS[result.played.level] }}</span>
               <span class="muted">{{ lossText(result.played.loss) }}</span>
             </div>
             <div v-if="result.best" class="line">
-              <span class="who">Engine</span>
+              <span class="who">{{ $t("common.engine") }}</span>
               <span class="move">{{ result.best.text }}</span>
             </div>
             <div class="verdict">{{ verdict }}</div>
             <div v-if="!result.match && result.guess.level >= 2" class="row">
               <button type="button" class="btn small" :disabled="carded.has(result.ply)" @click="makeCard(result)">
-                {{ carded.has(result.ply) ? "Card made" : "Make a card from this" }}
+                {{ carded.has(result.ply) ? $t("guess.cardMade") : $t("guess.makeACardFromThis") }}
               </button>
             </div>
           </div>
           <div class="row">
-            <button v-if="state === 'shown'" ref="nextBtn" type="button" class="btn primary" @click="next">Next →</button>
-            <button type="button" class="btn" :disabled="state === 'checking' || !guesses.length" @click="undo">↶ Try again</button>
-            <button type="button" class="btn" :disabled="state === 'checking'" @click="skip">Skip</button>
+            <button v-if="state === 'shown'" ref="nextBtn" type="button" class="btn primary" @click="next">{{ $t("common.next") }}<Icon name="arrow_forward" /></button>
+            <button type="button" class="btn" :disabled="state === 'checking' || !guesses.length" @click="undo"><Icon name="undo" />{{ $t("guess.tryAgain") }}</button>
+            <button type="button" class="btn" :disabled="state === 'checking'" @click="skip">{{ $t("guess.skip") }}</button>
           </div>
           <label class="field">
-            Start at move
+            {{ $t("guess.startAtMove") }}
             <input v-model.number="startAt" type="number" min="0" :max="game.plies.length - 1" style="width: 6em" @change="restart" />
           </label>
         </section>
         <section class="panel box">
-          <div class="cap">Score</div>
+          <div class="cap">{{ $t("guess.score") }}</div>
           <div class="score">
-            <div><b>{{ guesses.length }}</b><span>guessed</span></div>
-            <div><b>{{ matches }}</b><span>same as the game</span></div>
-            <div><b>{{ asGood }}</b><span>as good or better</span></div>
-            <div><b>{{ avgLoss(guesses.map((g) => g.guess.loss)) }}</b><span>your avg loss</span></div>
-            <div><b>{{ avgLoss(guesses.map((g) => g.played.loss)) }}</b><span>game's avg loss</span></div>
+            <div><b>{{ guesses.length }}</b><span>{{ $t("guess.guessed") }}</span></div>
+            <div><b>{{ matches }}</b><span>{{ $t("guess.sameAsTheGame") }}</span></div>
+            <div><b>{{ asGood }}</b><span>{{ $t("guess.asGoodOrBetter") }}</span></div>
+            <div><b>{{ avgLoss(guesses.map((g) => g.guess.loss)) }}</b><span>{{ $t("guess.yourAvgLoss") }}</span></div>
+            <div><b>{{ avgLoss(guesses.map((g) => g.played.loss)) }}</b><span>{{ $t("guess.gamesAvgLoss") }}</span></div>
           </div>
           <ol v-if="guesses.length" class="log">
             <li v-for="g in guesses" :key="g.ply">
@@ -85,12 +85,14 @@ import PageHead from "../components/PageHead.vue";
 import { api, sideMark, toast, type GameDetail } from "../api";
 import { route } from "../router";
 import ShogiBoard from "../components/ShogiBoard.vue";
+import { t, term } from "../lang";
+import Icon from "../components/Icon.vue";
 
 type GuessMove = { usi: string; text: string; loss: number | null; level: number };
 type GuessResult = { ply: number; match: boolean; guess: GuessMove; played: GuessMove; best: { usi: string; text: string; pv: string } | null };
 type State = "yours" | "checking" | "shown" | "done" | "error";
 
-const LABELS = ["", "緩手", "疑問手", "悪手", "大悪手"];
+const LABELS = ["", "緩手", "疑問手", "悪手", "大悪手"].map(term);
 const game = ref<GameDetail | null>(null);
 const loadError = ref("");
 const idx = ref(0);
@@ -120,25 +122,25 @@ const asGood = computed(() => guesses.value.filter((g) => g.match || (g.guess.lo
 const statusText = computed(
   () =>
     ({
-      yours: `Move ${idx.value + 1}: what would you play?`,
-      checking: "Checking your move…",
-      shown: result.value?.match ? "Same as the game." : "The game went differently.",
-      done: `End of the game. ${matches.value} of ${guesses.value.length} matched.`,
+      yours: t("guess.moveWhatWouldYouPlay", { idx: idx.value + 1 }),
+      checking: t("common.checkingYourMove"),
+      shown: result.value?.match ? t("guess.sameAsTheGame2") : t("guess.theGameWentDifferently"),
+      done: t("guess.endOfTheGameOf", { matches: matches.value, guesses: guesses.value.length }),
       error: error.value,
     })[state.value],
 );
 const verdict = computed(() => {
   const r = result.value;
   if (!r || r.guess.loss === null || r.played.loss === null) return "";
-  if (r.match) return r.played.level ? "You'd have made the same mistake." : "";
+  if (r.match) return r.played.level ? t("guess.youdHaveMadeTheSame") : "";
   const d = Math.round((r.played.loss - r.guess.loss) * 10) / 10;
-  if (d > 0) return `Your move keeps ${d} points more winning chance than the game move.`;
-  if (d < 0) return `Your move gives away ${-d} points more than the game move.`;
-  return "About as good as the game move.";
+  if (d > 0) return t("guess.yourMoveKeepsPointsMore", { d });
+  if (d < 0) return t("guess.yourMoveGivesAwayPoints", { d: -d });
+  return t("guess.aboutAsGoodAsThe");
 });
 
 function lossText(loss: number | null) {
-  return loss === null ? "" : loss < 0.5 ? "no loss" : `−${loss.toFixed(1)}%`;
+  return loss === null ? "" : loss < 0.5 ? t("guess.noLoss") : `−${loss.toFixed(1)}%`;
 }
 function avgLoss(xs: (number | null)[]) {
   const v = xs.filter((x): x is number => x !== null);
@@ -186,7 +188,7 @@ async function makeCard(r: GuessResult) {
       guess: { usi: r.guess.usi, loss: r.guess.loss, level: r.guess.level, best: r.best?.usi, pv: r.best?.pv },
     });
     carded.value = new Set([...carded.value, r.ply]);
-    toast("Card made. It's in your review queue.");
+    toast(t("guess.cardMadeItsInYour"));
   } catch (e) {
     toast(String(e));
   }
@@ -231,7 +233,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
     side.value = q === "white" || q === "black" ? q : g.mySide || "black";
     restart();
   } catch {
-    loadError.value = "No game given. Open a game and choose “Guess the moves”.";
+    loadError.value = t("guess.noGameGivenOpenA");
   }
 })();
 </script>

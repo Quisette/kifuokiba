@@ -1,6 +1,7 @@
 // Background analysis queue. Per game it walks every position like ShogiHome's
 // analysis loop (src/renderer/store/analysis.ts), but stores results in the
 // library DB and reuses cached evals for positions seen in earlier games.
+import { t } from "./lang.js";
 import { EventEmitter } from "node:events";
 import { Position } from "tsshogi";
 import { Library } from "./library.js";
@@ -14,6 +15,7 @@ const MATE_SEARCH_MS = 1000;
 const TRIES_PER_GAME = 3;
 const MAX_FAILED_GAMES = 3;
 
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export type AnalysisStatus = {
   running: boolean;
   engineName: string;
@@ -106,7 +108,7 @@ export class AnalysisQueue extends EventEmitter {
 
   async getEngine(): Promise<UsiEngine> {
     const s = this.lib.settings.engine;
-    if (!s.path) throw new Error("No engine configured. Set the engine path in Settings.");
+    if (!s.path) throw new Error(t("server.noEngineConfiguredSetThe"));
     const key = JSON.stringify([s.path, s.options]);
     if (this.engine && this.engine.running && this.engineKey === key) return this.engine;
     // Two callers at once share one launch instead of starting two engines.
@@ -218,7 +220,7 @@ export class AnalysisQueue extends EventEmitter {
         if (failure) {
           this.markNotAnalysed(id);
           if (++failedInARow >= MAX_FAILED_GAMES) throw failure;
-          this.error = `Skipped a game: ${failure instanceof Error ? failure.message : String(failure)}`;
+          this.error = t("server.skippedAGame", { message: message(failure) });
           continue;
         }
         if (this.stopRequested) continue;

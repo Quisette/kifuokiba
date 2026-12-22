@@ -1,4 +1,5 @@
 // Proves the course: every position, answer, reply and claim in core/lessons.
+import { translator } from "../src/core/i18n.js";
 import { describe, expect, it } from "vitest";
 import { Color, PieceType, Position, Square } from "tsshogi";
 import { CHAPTERS, LESSONS } from "../src/core/lessons/index.js";
@@ -208,6 +209,6 @@ describe.each([["ja", /[ぁ-ん]/], ["zh", /[一-鿿]/]] as const)("the course i
     for (const c of CHAPTERS) expect(translate(c, lang).title).not.toBe(c.title);
   });
   it("says what a move missed too", () => {
-    expect(missText("4k4/9/4P4/9/9/9/9/9/9 b G 1", "G*4b", { type: "mate" }, lang)).toMatch(lang === "ja" ? /^王手ですが、詰みではありません。☖/ : /^是王手，但沒有將死：對方可以走 ☖/);
+    expect(missText("4k4/9/4P4/9/9/9/9/9/9 b G 1", "G*4b", { type: "mate" }, translator(lang))).toMatch(lang === "ja" ? /^王手ですが、詰みではありません。☖/ : /^是王手，但沒有將死：對方可以走 ☖/);
   });
 });

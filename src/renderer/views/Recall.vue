@@ -1,23 +1,23 @@
 <template>
   <div class="page">
-    <PageHead title="Replay from memory" jp="並べ直し">
+    <PageHead :title="$t('recall.replayFromMemory')" jp="並べ直し">
       <template #sub>
-        <template v-if="game">{{ game.black }} vs {{ game.white }}<template v-if="game.date"> · {{ game.date }}</template></template>
-        <template v-else>Play one of your games again without looking. Where you get stuck, the moves often had no plan behind them.</template>
+        <template v-if="game">{{ $t("recall.vs", { black: game.black, white: game.white }) }}<template v-if="game.date"> · {{ game.date }}</template></template>
+        <template v-else>{{ $t("recall.playOneOfYourGames") }}</template>
       </template>
-      <a v-if="game" class="btn small" href="#/recall">Other games</a>
-      <a v-if="game" class="btn small" :href="`#/game/${game.id}?ply=${idx}`">Open the game</a>
+      <a v-if="game" class="btn small" href="#/recall">{{ $t("recall.otherGames") }}</a>
+      <a v-if="game" class="btn small" :href="`#/game/${game.id}?ply=${idx}`">{{ $t("common.openTheGame") }}</a>
     </PageHead>
     <div v-if="error" class="empty">{{ error }}</div>
 
     <template v-else-if="!gameId">
-      <div v-if="list && !list.length" class="empty">No games yet. <a href="#/library">Import one</a> first.</div>
+      <div v-if="list && !list.length" class="empty">{{ $t("recall.noGamesYet") }} <a href="#/library">{{ $t("recall.importOne") }}</a> {{ $t("recall.first") }}</div>
       <ul v-else-if="list" class="games panel">
         <li v-for="g in list" :key="g.id">
           <a :href="`#/recall?game=${g.id}`">
-            <span class="date muted">{{ g.date || "no date" }}</span>
-            <span>{{ g.black }} vs {{ g.white }}</span>
-            <span class="muted">{{ g.moves }} moves</span>
+            <span class="date muted">{{ g.date || $t("recall.noDate") }}</span>
+            <span>{{ $t("recall.vs", { black: g.black, white: g.white }) }}</span>
+            <span class="muted">{{ $t("recall.moves", { moves: g.moves }) }}</span>
             <span class="last">{{ g.last ? attemptText(g.last) : "" }}</span>
           </a>
         </li>
@@ -42,31 +42,31 @@
           <template v-if="!done">
             <div class="status" aria-live="polite">{{ status }}</div>
             <div class="row">
-              <button type="button" class="btn" :disabled="hinted" @click="hint">Hint</button>
-              <button type="button" class="btn" @click="show">Show the move</button>
-              <button type="button" class="btn" :disabled="!asked" @click="finish">Stop here</button>
+              <button type="button" class="btn" :disabled="hinted" @click="hint">{{ $t("common.hint") }}</button>
+              <button type="button" class="btn" @click="show">{{ $t("recall.showTheMove") }}</button>
+              <button type="button" class="btn" :disabled="!asked" @click="finish">{{ $t("recall.stopHere") }}</button>
             </div>
             <label class="field">
-              Moves to remember
+              {{ $t("recall.movesToRemember") }}
               <select v-model="side" @change="restart">
-                <option value="both">Both sides</option>
-                <option value="black">☗ only</option>
-                <option value="white">☖ only</option>
+                <option value="both">{{ $t("recall.bothSides") }}</option>
+                <option value="black">{{ $t("recall.only") }}</option>
+                <option value="white">{{ $t("recall.only2") }}</option>
               </select>
             </label>
           </template>
           <template v-else>
             <div class="status" aria-live="polite">{{ summary }}</div>
-            <div class="row"><button type="button" class="btn primary" @click="restart">Again</button></div>
+            <div class="row"><button type="button" class="btn primary" @click="restart">{{ $t("common.again") }}</button></div>
           </template>
           <div class="score">
-            <div><b>{{ asked - missed.length }}</b><span>remembered</span></div>
-            <div><b>{{ missed.length }}</b><span>forgotten</span></div>
-            <div><b>{{ missed[0] ?? "–" }}</b><span>first forgotten move</span></div>
+            <div><b>{{ asked - missed.length }}</b><span>{{ $t("recall.remembered") }}</span></div>
+            <div><b>{{ missed.length }}</b><span>{{ $t("recall.forgotten") }}</span></div>
+            <div><b>{{ missed[0] ?? "–" }}</b><span>{{ $t("recall.firstForgottenMove") }}</span></div>
           </div>
         </section>
         <section v-if="missed.length" class="panel box">
-          <div class="cap">Forgotten</div>
+          <div class="cap">{{ $t("recall.forgotten2") }}</div>
           <ol class="log">
             <li v-for="p in missed" :key="p">
               <a :href="`#/game/${game.id}?ply=${p}`">{{ p }}. {{ game.plies[p].text }}</a>
@@ -75,8 +75,8 @@
           </ol>
         </section>
         <section v-if="history.length" class="panel box">
-          <div class="cap">Earlier</div>
-          <div v-for="h in history.slice(0, 5)" :key="h.at" class="small">{{ new Date(h.at).toLocaleDateString() }} · {{ attemptText(h) }}</div>
+          <div class="cap">{{ $t("recall.earlier") }}</div>
+          <div v-for="h in history.slice(0, 5)" :key="h.at" class="small">{{ new Date(h.at).toLocaleDateString(htmlLang) }} · {{ attemptText(h) }}</div>
         </section>
       </div>
     </div>
@@ -90,12 +90,13 @@ import PageHead from "../components/PageHead.vue";
 import ShogiBoard from "../components/ShogiBoard.vue";
 import { api, sideMark, toast, type GameDetail } from "../api";
 import { route } from "../router";
+import { htmlLang, t, term } from "../lang";
 
 type Side = "both" | "black" | "white";
 type Attempt = { at: number; side: Side; asked: number; missed: number[] };
 type Item = { id: number; black: string; white: string; date: string; moves: number; last: Attempt | null };
 
-const LABELS = ["", "緩手", "疑問手", "悪手", "大悪手"];
+const LABELS = ["", "緩手", "疑問手", "悪手", "大悪手"].map(term);
 const gameId = Number(route.query.get("game")) || 0;
 const list = ref<Item[] | null>(null);
 const game = ref<GameDetail | null>(null);
@@ -115,22 +116,22 @@ const yours = computed(() => !done.value && idx.value < lastPly.value);
 const next = computed(() => game.value!.plies[idx.value + 1]);
 const lastMove = computed(() => (idx.value ? { prevSfen: game.value!.plies[idx.value - 1].sfen, usi: game.value!.plies[idx.value].usi } : null));
 const status = computed(() => {
-  const at = `Move ${idx.value + 1}, ${sideMark(turn.value)}:`;
+  const at = t("recall.move", { idx: idx.value + 1, sideMark: sideMark(turn.value) });
   if (hinted.value) return `${at} ${hintText.value}`;
-  return wrong.value ? `${at} not what was played. Try again.` : `${at} what was played?`;
+  return wrong.value ? t("recall.notWhatWasPlayedTry", { n: at }) : t("recall.whatWasPlayed", { n: at });
 });
 const hintText = computed(() => {
   const usi = next.value.usi;
-  if (usi[1] === "*") return "a piece was dropped from hand.";
-  return `the piece on ${usi[0]}${"一二三四五六七八九"["abcdefghi".indexOf(usi[1])]} moved.`;
+  if (usi[1] === "*") return t("recall.aPieceWasDroppedFrom");
+  return t("recall.thePieceOnMoved", { usi: usi[0], indexOf: "一二三四五六七八九"["abcdefghi".indexOf(usi[1])] });
 });
 const summary = computed(() => {
   const n = asked.value;
-  if (!missed.value.length) return `All ${n} moves remembered.`;
-  return `${n - missed.value.length} of ${n} remembered. The first one forgotten was move ${missed.value[0]}.`;
+  if (!missed.value.length) return t("recall.allMovesRemembered", { n });
+  return t("recall.ofRememberedTheFirstOne", { missed: n - missed.value.length, n, missed2: missed.value[0] });
 });
 const attemptText = (a: Attempt) =>
-  `${a.asked - a.missed.length} of ${a.asked}${a.side === "both" ? "" : ` (${sideMark(a.side)} only)`}${a.missed.length ? `, first forgotten: ${a.missed[0]}` : ""}`;
+  t("recall.of", { missed: a.asked - a.missed.length, asked: a.asked, side: a.side === "both" ? "" : t("recall.only3", { sideMark: sideMark(a.side) }), missed2: a.missed.length ? t("recall.firstForgotten", { missed: a.missed[0] }) : "" });
 
 function miss() {
   if (missed.value.at(-1) !== idx.value + 1) missed.value = [...missed.value, idx.value + 1];
@@ -191,7 +192,7 @@ function restart() {
       settle();
     }
   } catch {
-    error.value = "That game isn't in the library.";
+    error.value = t("recall.thatGameIsntInThe");
   }
 })();
 </script>

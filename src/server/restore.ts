@@ -3,6 +3,7 @@
 // cards with their review history, and notebook pages are copied over.
 // Settings are left alone. Works across app versions since the backup is
 // opened with the same migrations.
+import { t } from "./lang.js";
 import { Db } from "./db.js";
 import { Library } from "./library.js";
 import { importRecordFromText } from "../core/recordFile.js";
@@ -18,7 +19,7 @@ export function mergeBackup(lib: Library, backupPath: string): RestoreResult {
   const result: RestoreResult = { games: 0, added: 0, cards: 0, reviews: 0, pages: 0, studies: 0, lessons: 0 };
   try {
     const tables = new Set(src.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name));
-    if (!tables.has("games") || !tables.has("plies")) throw new Error("This file is not a Kifu Study library.");
+    if (!tables.has("games") || !tables.has("plies")) throw new Error(t("server.thisFileIsNotA"));
 
     const gameMap = new Map<number, number>();
     for (const g of src.all<{ id: number; original_text: string; file_name: string; notes: string; analysis_status: string; analysis_engine: string }>(

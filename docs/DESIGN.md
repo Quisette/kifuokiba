@@ -60,7 +60,7 @@ Ad-hoc searches (candidate moves, Play it out, guesses, card answers) go through
 
 ### Conventions
 
-- UI text is short and bilingual where it names a shogi concept (`復習 Review`). Shogi terms stay in Japanese.
+- UI text is short and lives in `src/locales` (see Languages). Shogi terms stay in Japanese, with Traditional Chinese characters in the Chinese texts where they differ (惡手).
 - Evals are always stored from black's point of view and turned into the mover's view only for display.
 - Any write a phone may need must be allowed explicitly in `lan.ts`. By default the LAN gate is read-only.
 - Each feature gets at least one API test in `test/` and one step in `test/e2e/run.mjs`, which also takes the screenshot the README describes. Run `npm run typecheck && npm test && npm run e2e` before pushing.
@@ -264,7 +264,7 @@ The first design was a dark brown and gold theme with a row of eight tabs. It hi
   - ☗ is ink and ☖ is paper wherever the two sides are drawn (eval bar, eval graph, think-time bars). In the dark theme ink and paper swap, and the glyphs swap with them.
 - **Results** are ○ and ●, as in a 星取表 (hoshitori table), so they never depend on colour.
 - **Type.** One family, Zen Kaku Gothic New, bundled with the app (`@fontsource`). The old design loaded its fonts from Google, which broke offline and told Google when the app was opened.
-- **Navigation.** A sidebar in four groups: Today, Games, Practice, Study. Each item's icon is one kanji, like a piece. Every practice mode has its own entry. Narrow windows keep only the kanji; phones get a bottom bar with a "More" sheet.
+- **Navigation.** A sidebar in four groups: Today, Games, Practice, Study. Icons are Material Symbols, bundled as SVG paths (`renderer/icons.ts`, `components/Icon.vue`). Every practice mode has its own entry. Narrow windows keep only the icons; phones get a bottom bar with a "More" sheet.
 - **Today** opens on a position to solve: the next due card on a live board. Playing a move answers the card. Beside it are the day's to-do list and the last twenty results; below are recent games with their eval curves.
 - **Game view.** The eval graph sits directly under the board and the whole view fits one screen. The side column has three tabs (Engine, This game, Notes). One main action stays visible and the rest are in a menu.
 - **Page heads** come from `components/PageHead.vue`, so every page has the same title, subtitle and action placement.
@@ -312,8 +312,12 @@ The rest of the app starts from games you have played. This is for the time befo
 - **Books read by shogimap-crawler.** An answer that plays through doesn't prove that the board was read right, since corrections can hide a wrong square. So its own doubts (corrected moves, unclear or repaired squares, warnings) stay on the problem as `source_note`, even when the answer checks out.
 - **Measured** on the Crossing-Void collection, 100,000 nodes a problem: of 2,205 problems 2,134 are proved, 60 unproved (all 9 moves or longer) and 11 doubtful, with at most 0.6 s for one. Move generation is tested against tsshogi in random games, and results against brute force on random positions.
 
-## Languages of the learning pages
+## Languages
 
-- The course, the opening lines and the study drill come in Japanese, English and Traditional Chinese. Japanese is the default; the choice is kept per device (`renderer/lessonLang.ts`). The rest of the app stays in English, and the reasons for opening moves are in Chinese whatever the choice.
-- The English in `core/lessons/*.ts` is the source. `core/lessons/ja.json` and `zh.json` list each lesson's texts in the order `eachText` visits them, so positions, answers and links are never copied.
+- The whole app comes in Japanese (the default), Traditional Chinese and English. The choice is kept per device (`renderer/lang.ts`) and changes the page at once. The reasons for opening moves are in Chinese whatever the choice.
+- **Texts** are in `src/locales/{ja,zh,en}.json`, by page, with what several pages share under `common`. Code holds only keys: `$t("today.solve")` in templates, `t(…)` in scripts, both from `vue-i18n`. To add a text, add its key to all three files.
+- **Server texts** (insights, reports, errors, reasons for mistakes) use the same files through `core/i18n.ts`. The page sends its language with each request (`X-Kifu-Lang`), and `server/lang.ts` answers in it; without the header the answer is in English. A saved note or report stays in the language it was made in.
+- Stored names, such as the "Weekly" notebook, stay in English in the database and are translated when shown.
+- `test/locales.test.ts` checks that the three files have the same keys and placeholders, and that every key is there and in use. The browser test reads the pages in Japanese and Chinese and fails on English left over. Neither can check the wording, which no native reader has reviewed.
+- **Lessons** keep their own files. The English in `core/lessons/*.ts` is the source. `core/lessons/ja.json` and `zh.json` list each lesson's texts in the order `eachText` visits them, so positions, answers and links are never copied.
 - Each lesson in them carries a mark of the English it was made from. After an English text changes, `test/lessons.test.ts` fails until the translation is gone over. The tests also check that both name the same squares, moves and paragraphs. They can't check the wording, which no native reader has reviewed.

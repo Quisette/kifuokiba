@@ -1,5 +1,6 @@
 // Lessons: what a lesson is made of, and how an answer on the board is judged.
 // The content itself is in core/lessons/, one file per chapter, as plain data.
+import { translator, type Translate } from "./i18n.js";
 import { Color, Move, PieceType, Position, Square } from "tsshogi";
 import { moveText } from "./notation.js";
 
@@ -162,24 +163,23 @@ export function withTurn(sfen: string, color: Color): string {
 }
 
 /** Why a legal move doesn't do what was asked, from the board alone. */
-export function missText(sfen: string, usi: string, goal: Goal, lang: "ja" | "en" | "zh" = "en"): string {
-  const say = (en: string, zh: string, ja: string) => ({ ja, en, zh })[lang];
+export function missText(sfen: string, usi: string, goal: Goal, t: Translate = translator("en")): string {
   if (goal.type === "mate") {
     const pos = afterMove(sfen, usi);
-    if (!pos?.checked) return say("That isn't check, so it can't be mate.", "這一手不是王手，所以不可能將死。", "王手ではないので、詰みにはなりません。");
+    if (!pos?.checked) return t("missed.thatIsntCheckSoIt");
     const out = legalMoves(pos)[0];
     const text = out && moveText(pos.sfen, out.usi);
-    return out ? say(`Check, but not mate: the answer is ${text}.`, `是王手，但沒有將死：對方可以走 ${text}。`, `王手ですが、詰みではありません。${text} と応じられます。`) : "";
+    return out ? t("missed.checkButNotMateThe", { text }) : "";
   }
   if (goal.type === "defend") {
     const next = afterMove(sfen, usi);
     const mate = next && answers(next.sfen, { type: "mate" })[0];
     const text = mate && moveText(next.sfen, mate);
-    return mate ? say(`Now ${text} is mate.`, `接著 ${text} 就將死了。`, `次に ${text} で詰まされます。`) : "";
+    return mate ? t("missed.nowIsMate", { text }) : "";
   }
-  if (goal.type === "check") return say("The king isn't attacked after that move.", "走完這一手，玉沒有受到攻擊。", "その手では、玉に王手がかかりません。");
-  if (goal.type === "promote") return say("A legal move, but nothing promoted.", "這一手合法，但沒有棋子成。", "指せる手ですが、駒が成っていません。");
-  if (goal.type === "drop") return say("That moves a piece on the board. Use one from your hand, on the stand beside it.", "這是移動棋盤上的棋子。請用你手上的，就在旁邊的駒台上。", "それは盤上の駒を動かす手です。盤の横の駒台にある持ち駒を使いましょう。");
-  if (goal.type === "capture") return say("A legal move, but it doesn't take the piece.", "這一手合法，但沒有吃掉那個棋子。", "指せる手ですが、その駒を取っていません。");
-  return say("A legal move, but not the one this is about.", "這一手合法，但不是這裡要練的那一手。", "指せる手ですが、ここで練習したい手ではありません。");
+  if (goal.type === "check") return t("missed.theKingIsntAttackedAfter");
+  if (goal.type === "promote") return t("missed.aLegalMoveButNothing");
+  if (goal.type === "drop") return t("missed.thatMovesAPieceOn");
+  if (goal.type === "capture") return t("missed.aLegalMoveButIt");
+  return t("missed.aLegalMoveButNot");
 }

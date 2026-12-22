@@ -1,7 +1,7 @@
 <template>
   <div class="page">
-    <PageHead title="Record a game" jp="対局を記録">
-      <template #sub>Play both sides' moves on the board, then save it to the library.</template>
+    <PageHead :title="$t('common.recordAGame')" jp="対局を記録">
+      <template #sub>{{ $t("recordGame.playBothSidesMovesOn") }}</template>
 
     </PageHead>
     <div class="layout">
@@ -17,8 +17,8 @@
           @move="play"
         />
         <div class="row" style="margin-top: 10px">
-          <button type="button" class="btn" :disabled="!moves.length" @click="undo">↶ Undo</button>
-          <button type="button" class="btn" @click="flip = !flip">Flip</button>
+          <button type="button" class="btn" :disabled="!moves.length" @click="undo"><Icon name="undo" />{{ $t("common.undo") }}</button>
+          <button type="button" class="btn" @click="flip = !flip">{{ $t("common.flip") }}</button>
           <span class="muted small">{{ moves.length }}手 · {{ sideToMove }}番</span>
         </div>
       </div>
@@ -26,34 +26,34 @@
       <div class="side">
         <section class="panel box">
           <div class="grid2">
-            <label class="field">☗ 先手 <input v-model="meta.black" placeholder="name" /></label>
-            <label class="field">☖ 後手 <input v-model="meta.white" placeholder="name" /></label>
-            <label class="field">Date <input v-model="meta.date" type="date" /></label>
-            <label class="field">Event <input v-model="meta.event" placeholder="e.g. 支部対抗戦" /></label>
+            <label class="field">☗ 先手 <input v-model="meta.black" :placeholder="$t('recordGame.name')" /></label>
+            <label class="field">☖ 後手 <input v-model="meta.white" :placeholder="$t('recordGame.name')" /></label>
+            <label class="field">{{ $t("common.date") }} <input v-model="meta.date" type="date" /></label>
+            <label class="field">{{ $t("recordGame.event") }} <input v-model="meta.event" :placeholder="$t('recordGame.eG')" /></label>
           </div>
           <label class="field">
-            Result
+            {{ $t("common.result") }}
             <select v-model="meta.end">
-              <option value="resign">{{ sideToMove }} resigned (投了)</option>
-              <option value="timeout">{{ sideToMove }} lost on time (切れ負け)</option>
-              <option value="repetitionDraw">千日手 (draw)</option>
-              <option value="enteringOfKing">{{ sideToMove }} declared 入玉 win</option>
-              <option value="interrupt">Unfinished (中断)</option>
+              <option value="resign">{{ $t("recordGame.resigned", { sideToMove }) }}</option>
+              <option value="timeout">{{ $t("recordGame.lostOnTime", { sideToMove }) }}</option>
+              <option value="repetitionDraw">{{ $t("recordGame.draw") }}</option>
+              <option value="enteringOfKing">{{ $t("recordGame.declaredWin", { sideToMove }) }}</option>
+              <option value="interrupt">{{ $t("recordGame.unfinished") }}</option>
             </select>
           </label>
-          <label class="field">Notes <textarea v-model="meta.notes" rows="2" placeholder="Anything to remember about this game"></textarea></label>
+          <label class="field">{{ $t("common.notes") }} <textarea v-model="meta.notes" rows="2" :placeholder="$t('recordGame.anythingToRememberAboutThis')"></textarea></label>
           <div class="row">
-            <button type="button" class="btn primary" :disabled="!moves.length || saving" @click="save">Save to library</button>
-            <button type="button" class="btn danger" :disabled="!moves.length" @click="reset">Clear</button>
+            <button type="button" class="btn primary" :disabled="!moves.length || saving" @click="save">{{ $t("recordGame.saveToLibrary") }}</button>
+            <button type="button" class="btn danger" :disabled="!moves.length" @click="reset">{{ $t("recordGame.clear") }}</button>
           </div>
         </section>
 
         <section class="panel box moves">
-          <div class="cap">Moves</div>
+          <div class="cap">{{ $t("common.moves") }}</div>
           <ol v-if="moves.length">
             <li v-for="(m, i) in texts" :key="i"><span class="muted">{{ i + 1 }}</span> {{ m }}</li>
           </ol>
-          <div v-else class="muted small">Drag or click pieces to make the first move.</div>
+          <div v-else class="muted small">{{ $t("recordGame.dragOrClickPiecesTo") }}</div>
         </section>
       </div>
     </div>
@@ -68,6 +68,8 @@ import PageHead from "../components/PageHead.vue";
 import { api, live, toast } from "../api";
 import { go } from "../router";
 import ShogiBoard from "../components/ShogiBoard.vue";
+import { t } from "../lang";
+import Icon from "../components/Icon.vue";
 
 const DRAFT_KEY = "kifu-study.record-draft";
 type Draft = { moves: string[]; meta: typeof meta };
@@ -130,7 +132,7 @@ function undo() {
   moves.value = moves.value.slice(0, -1);
 }
 function reset() {
-  if (!confirm("Clear this game?")) return;
+  if (!confirm(t("recordGame.clearThisGame"))) return;
   moves.value = [];
   Object.assign(meta, { black: "", white: "", date: today, event: "", end: "resign", notes: "" });
 }
@@ -149,7 +151,7 @@ async function save() {
   try {
     const r = await api.post<{ results: { status: string; id?: number; error?: string }[] }>("/api/import", { text: exportKIF(rec) });
     const res = r.results[0];
-    if (res.status === "error") return toast(res.error ?? "Could not save");
+    if (res.status === "error") return toast(res.error ?? t("recordGame.couldNotSave"));
     if (meta.notes && res.id) await api.patch(`/api/games/${res.id}`, { notes: meta.notes });
     live.libraryVersion++;
     try {
@@ -158,7 +160,7 @@ async function save() {
       /* storage unavailable */
     }
     moves.value = [];
-    toast(res.status === "duplicate" ? "That game is already in the library" : "Game saved");
+    toast(res.status === "duplicate" ? t("recordGame.thatGameIsAlreadyIn") : t("recordGame.gameSaved"));
     if (res.id) go(`game/${res.id}`);
   } finally {
     saving.value = false;

@@ -1,5 +1,5 @@
 <template>
-  <svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" :aria-label="`Winning chances over the game, ending at ${values.at(-1)}%`">
+  <svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" :aria-label="$t('sparkline.winningChancesOverTheGame', { values: values.at(-1) })">
     <polygon :points="`0,14 ${pts} 100,14`" />
     <line x1="0" y1="14" x2="100" y2="14" />
     <polyline :points="pts" />

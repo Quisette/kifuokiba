@@ -5,16 +5,16 @@
     </PageHead>
 
     <div v-if="settings && !settings.myNames.length" class="setup">
-      <span>Tell the app which player is you, so wins, stats and cards follow your side.</span>
-      <a href="#/settings" class="btn small">Set my names</a>
+      <span>{{ $t("today.tellTheAppWhichPlayer") }}</span>
+      <a href="#/settings" class="btn small">{{ $t("today.setMyNames") }}</a>
     </div>
     <div v-if="settings && !settings.engine.path" class="setup">
-      <span>No engine yet. Point Settings at a USI engine (YaneuraOu + 水匠, etc.) to analyse games and make mistake cards.</span>
-      <a href="#/settings" class="btn small">Set engine</a>
+      <span>{{ $t("today.noEngineYetPointSettings") }}</span>
+      <a href="#/settings" class="btn small">{{ $t("today.setEngine") }}</a>
     </div>
     <div v-if="loaded && !games" class="setup">
-      <span>New to shogi? There is a course that starts with how the pieces move.</span>
-      <a href="#/learn" class="btn small">Learn</a>
+      <span>{{ $t("today.newToShogiThereIs") }}</span>
+      <a href="#/learn" class="btn small">{{ $t("today.learn") }}</a>
     </div>
 
     <ImportPanel v-if="loaded && !games" @imported="load" />
@@ -34,15 +34,15 @@
             @move="playNext"
           />
           <p class="after">
-            <span class="muted">{{ today?.next ? "Play your answer on the board." : "" }}</span>
+            <span class="muted">{{ today?.next ? $t("common.playYourAnswerOnThe") : "" }}</span>
             <a :href="shown.href">{{ shown.linkText }}</a>
           </p>
         </section>
 
         <section class="recent">
           <div class="rhead">
-            <h2>Recent games</h2>
-            <a href="#/library">All {{ games }} games</a>
+            <h2>{{ $t("today.recentGames") }}</h2>
+            <a href="#/library">{{ $t("today.allGames", { games }) }}</a>
           </div>
           <a v-for="g in today?.recent ?? []" :key="g.id" :href="`#/game/${g.id}`" class="gc">
             <span class="res" :class="g.myResult || 'none'">{{ resultChar(g.myResult) }}</span>
@@ -51,55 +51,55 @@
               <small class="muted">{{ g.date.slice(5, 10).replace("-", "/") }}</small>
             </span>
             <span class="open muted">{{ sideMark(g.mySide) }} {{ g.strategy || "—" }}</span>
-            <span class="curve"><Sparkline v-if="g.curve.length" :values="g.curve" /><span v-else class="muted small">not analysed</span></span>
+            <span class="curve"><Sparkline v-if="g.curve.length" :values="g.curve" /><span v-else class="muted small">{{ $t("common.notAnalysed") }}</span></span>
             <span class="acc">{{ g.myAccuracy != null ? Math.round(g.myAccuracy) + "%" : "" }}</span>
-            <span class="bad"><span v-if="g.mistakes" class="mark l3">悪手 {{ g.mistakes }}</span></span>
+            <span class="bad"><span v-if="g.mistakes" class="mark l3">{{ term("悪手") }} {{ g.mistakes }}</span></span>
           </a>
         </section>
         </div>
 
         <div class="col">
           <section class="panel todo">
-            <h2>To do</h2>
-            <p v-if="!todayItems.length" class="muted">Nothing waiting. Play a game, or solve a few mates.</p>
+            <h2>{{ $t("today.toDo") }}</h2>
+            <p v-if="!todayItems.length" class="muted">{{ $t("today.nothingWaitingPlayAGame") }}</p>
             <a v-for="t in todayItems" :key="t.key" :href="t.href" class="item" :class="{ done: t.done }">
               <span class="n">{{ t.n }}</span>
               <span class="what">{{ t.text }}<small v-if="t.detail">{{ t.detail }}</small></span>
             </a>
             <button v-if="unanalysed && settings?.engine.path && !live.analysis?.running" type="button" class="item" @click="analyseAll">
               <span class="n">{{ unanalysed }}</span>
-              <span class="what">Analyse the games the engine hasn't seen<small>Runs in the background</small></span>
+              <span class="what">{{ $t("today.analyseTheGamesTheEngine") }}<small>{{ $t("today.runsInTheBackground") }}</small></span>
             </button>
             <p v-if="live.analysis?.running" class="muted running">
-              Analysing, {{ live.analysis.queued.length + 1 }} to go.
-              <button type="button" class="btn small" @click="stop">Stop</button>
+              {{ $t("today.analysingToGo", { queued: live.analysis.queued.length + 1 }) }}
+              <button type="button" class="btn small" @click="stop">{{ $t("common.stop") }}</button>
             </p>
           </section>
 
           <section v-if="form.length" class="panel">
-            <h2>Last {{ form.length }} games</h2>
+            <h2>{{ $t("today.lastGames", { form: form.length }) }}</h2>
             <div class="stars">
-              <a v-for="g in form" :key="g.id" :href="`#/game/${g.id}`" class="res" :class="g.myResult" :title="`${g.date.slice(0, 10)} vs ${g.opponent}`" :aria-label="`${g.myResult} vs ${g.opponent}, ${g.date.slice(0, 10)}`">{{ resultChar(g.myResult) }}</a>
+              <a v-for="g in form" :key="g.id" :href="`#/game/${g.id}`" class="res" :class="g.myResult" :title="$t('common.vs', { date: g.date.slice(0, 10), opponent: g.opponent })" :aria-label="$t('today.vs', { opponent: g.opponent, result: resultWord(g.myResult), date: g.date.slice(0, 10) })">{{ resultChar(g.myResult) }}</a>
             </div>
             <p class="record">
-              <b>{{ formCount("win") }}</b> won, <b>{{ formCount("loss") }}</b> lost<template v-if="formCount('draw')">, <b>{{ formCount("draw") }}</b> drawn</template>
-              <span class="muted"> · {{ stats?.totals.winRate != null ? `${Math.round(stats.totals.winRate)}% over all ${stats.totals.games}` : "" }}</span>
+              <b>{{ formCount("win") }}</b> {{ $t("today.won") }} <b>{{ formCount("loss") }}</b> {{ $t("today.lost") }}<template v-if="formCount('draw')">, <b>{{ formCount("draw") }}</b> {{ $t("today.drawn") }}</template>
+              <span class="muted"> · {{ stats?.totals.winRate != null ? $t("today.overAll", { n: Math.round(stats.totals.winRate), games: stats.totals.games }) : "" }}</span>
             </p>
           </section>
 
           <section v-if="insights.length" class="panel">
-            <h2>What stands out</h2>
+            <h2>{{ $t("today.whatStandsOut") }}</h2>
             <a v-for="i in insights.slice(0, 3)" :key="i.kind" :href="i.link ?? '#/stats'" class="insight">{{ i.text }}</a>
           </section>
 
           <section v-if="activity && activity.total" class="panel">
-            <h2>Reviews</h2>
+            <h2>{{ $t("today.reviews") }}</h2>
             <p class="streak">
-              <span><b>{{ activity.streak }}</b> day{{ activity.streak === 1 ? "" : "s" }} in a row</span>
-              <span class="muted">best {{ activity.best }}, {{ activity.total }} review{{ activity.total === 1 ? "" : "s" }}</span>
+              <span><b>{{ activity.streak }}</b> {{ $t("today.dayInARow", {}, activity.streak) }}</span>
+              <span class="muted">{{ $t("today.bestReview", { best: activity.best, total: activity.total }, activity.total) }}</span>
             </p>
-            <div class="cal" role="img" :aria-label="`${activity.total} reviews over the last 26 weeks`">
-              <span v-for="(d, i) in calendar" :key="i" class="day" :class="d ? 'l' + level(d.n) : 'pad'" :title="d ? `${d.date}: ${d.n} reviews` : ''"></span>
+            <div class="cal" role="img" :aria-label="$t('today.reviewsOverTheLast26', { total: activity.total })">
+              <span v-for="(d, i) in calendar" :key="i" class="day" :class="d ? 'l' + level(d.n) : 'pad'" :title="d ? $t('today.reviews2', { date: d.date, d: d.n }) : ''"></span>
             </div>
           </section>
         </div>
@@ -118,6 +118,7 @@ import ImportPanel from "../components/ImportPanel.vue";
 import PageHead from "../components/PageHead.vue";
 import ShogiBoard from "../components/ShogiBoard.vue";
 import Sparkline from "../components/Sparkline.vue";
+import { htmlLang, lang, t, term } from "../lang";
 
 type Stats = { gamesInLibrary: number; totals: { games: number; winRate: number | null } };
 type Today = {
@@ -163,8 +164,9 @@ const unanalysed = computed(() => allGames.value.filter((g) => g.analysis_status
 const form = computed(() => allGames.value.filter((g) => g.myResult).slice(0, 20).reverse());
 const formCount = (r: string) => form.value.filter((g) => g.myResult === r).length;
 
-const dateText = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-const shortDate = (d: string) => (d ? new Date(d.slice(0, 10) + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "an undated game");
+const dateText = new Date().toLocaleDateString(lang.value === "en" ? "en-GB" : htmlLang.value, { weekday: "long", day: "numeric", month: "long" });
+const resultWord = (r: string) => ({ win: t("common.win"), loss: t("common.loss"), draw: t("common.draw") })[r] ?? "";
+const shortDate = (d: string) => (d ? new Date(d.slice(0, 10) + "T00:00").toLocaleDateString(lang.value === "en" ? "en-GB" : htmlLang.value, { day: "numeric", month: "short" }) : t("today.anUndatedGame"));
 
 // ---- the board: the next due card, or where the latest game turned
 const lastGame = computed(() => today.value?.recent.find((g) => g.turning_ply) ?? null);
@@ -181,10 +183,10 @@ const shown = computed(() => {
   if (n) {
     return {
       ...n,
-      title: `${sideMark(n.side)} to move. Find the better move.`,
-      context: `Move ${n.ply} against ${n.opponent || "?"}, ${shortDate(n.date)}`,
+      title: t("today.toMoveFindTheBetter", { sideMark: sideMark(n.side) }),
+      context: t("today.moveAgainst", { ply: n.ply, opponent: n.opponent || "?", shortDate: shortDate(n.date) }),
       href: "#/review",
-      linkText: today.value!.due > 1 ? `Review all ${today.value!.due} due cards` : "Open the card",
+      linkText: today.value!.due > 1 ? t("today.reviewAllDueCards", { due: today.value!.due }) : t("today.openTheCard"),
     };
   }
   const g = lastGame.value;
@@ -195,10 +197,10 @@ const shown = computed(() => {
     side: g.mySide || "black",
     black: g.black,
     white: g.white,
-    title: "Where your last game turned",
-    context: `${p.text}, move ${p.ply} against ${g.opponent || "?"}, ${shortDate(g.date)}`,
+    title: t("today.whereYourLastGameTurned"),
+    context: t("today.moveAgainst2", { p: p.text, ply: p.ply, opponent: g.opponent || "?", shortDate: shortDate(g.date) }),
     href: `#/game/${g.id}?ply=${p.ply}`,
-    linkText: "Open the game here",
+    linkText: t("today.openTheGameHere"),
   };
 });
 const boardMax = Math.max(360, Math.min(560, window.innerHeight - 300));
@@ -208,40 +210,40 @@ function playNext(usi: string) {
 
 // ---- to do
 const todayItems = computed(() => {
-  const t = today.value;
-  if (!t) return [];
+  const d = today.value;
+  if (!d) return [];
   const items: { key: string; n: number | string; text: string; detail?: string; href: string; done?: boolean }[] = [];
-  if (t.due) items.push({ key: "due", n: t.due, text: `mistake card${t.due === 1 ? "" : "s"} due`, href: "#/review" });
-  else if (t.reviewedToday) items.push({ key: "due", n: "✓", text: "Cards done for today", detail: `${t.reviewedToday} reviewed`, href: "#/review", done: true });
-  if (t.losses.length) {
-    const g = t.losses[0];
+  if (d.due) items.push({ key: "due", n: d.due, text: t("today.mistakeCardDue", {}, d.due), href: "#/review" });
+  else if (d.reviewedToday) items.push({ key: "due", n: "✓", text: t("today.cardsDoneForToday"), detail: t("today.reviewed", { reviewedToday: d.reviewedToday }), href: "#/review", done: true });
+  if (d.losses.length) {
+    const g = d.losses[0];
     items.push({
       key: "loss",
-      n: t.losses.length,
-      text: `recent loss${t.losses.length === 1 ? "" : "es"} to look back at`,
-      detail: `Start with ${g.opponent || "?"}, ${shortDate(g.date)}${g.mistakes ? `, ${g.mistakes} 悪手` : ""}`,
+      n: d.losses.length,
+      text: t("today.recentLossToLookBack", {}, d.losses.length),
+      detail: t("today.startWith", { mistakes: g.mistakes ? t("today.andMistakes", { mistakes: g.mistakes }) : "", opponent: g.opponent || "?", shortDate: shortDate(g.date) }),
       href: `#/game/${g.id}`,
     });
   }
-  if (t.study) items.push({ key: "study", n: t.study.due, text: `position${t.study.due === 1 ? "" : "s"} from your study`, detail: t.study.title, href: `#/drill/${t.study.id}?side=${t.study.side}` });
-  if (t.deck) items.push({ key: "deck", n: t.deck.due, text: `due in your deck ${t.deck.name}`, href: `#/review?deck=${t.deck.id}` });
-  if (t.missedMates) items.push({ key: "mates", n: t.missedMates, text: `mate${t.missedMates === 1 ? "" : "s"} you missed in games`, href: "#/puzzles" });
-  if (t.tsumeRetry)
+  if (d.study) items.push({ key: "study", n: d.study.due, text: t("today.positionFromYourStudy", {}, d.study.due), detail: d.study.title, href: `#/drill/${d.study.id}?side=${d.study.side}` });
+  if (d.deck) items.push({ key: "deck", n: d.deck.due, text: t("today.dueInYourDeck", { deck: d.deck.name }), href: `#/review?deck=${d.deck.id}` });
+  if (d.missedMates) items.push({ key: "mates", n: d.missedMates, text: t("today.mateYouMissedInGames", {}, d.missedMates), href: "#/puzzles" });
+  if (d.tsumeRetry)
     items.push({
       key: "tsume",
-      n: t.tsumeRetry.count,
-      text: `tsume to retry`,
-      detail: t.tsumeRetry.collection,
-      href: `#/puzzles?tab=tsume&collection=${encodeURIComponent(t.tsumeRetry.collection)}`,
+      n: d.tsumeRetry.count,
+      text: t("today.tsumeToRetry"),
+      detail: d.tsumeRetry.collection,
+      href: `#/puzzles?tab=tsume&collection=${encodeURIComponent(d.tsumeRetry.collection)}`,
     });
-  if (t.weakOpenings) items.push({ key: "open", n: t.weakOpenings, text: `opening position${t.weakOpenings === 1 ? "" : "s"} where your usual move is weak`, href: "#/repertoire" });
+  if (d.weakOpenings) items.push({ key: "open", n: d.weakOpenings, text: t("today.openingPositionWhereYourUsual", {}, d.weakOpenings), href: "#/repertoire" });
   return items;
 });
 const summary = computed(() => {
   const open = todayItems.value.filter((t) => !t.done).length;
-  if (!loaded.value) return "Loading…";
-  if (!games.value) return "Your library is empty. Add a few games to start.";
-  return open ? `${open} thing${open === 1 ? "" : "s"} to do` : "All done for today";
+  if (!loaded.value) return t("common.loading");
+  if (!games.value) return t("today.yourLibraryIsEmptyAdd");
+  return open ? t("today.thingToDo", { open }, open) : t("today.allDoneForToday");
 });
 
 // ---- review calendar: weeks as columns, Sunday on top; blank cells pad the first week
