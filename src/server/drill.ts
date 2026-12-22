@@ -15,9 +15,9 @@ export type DrillPosition = {
   /** Child indexes from the study's root to this position, to open it on the board. */
   path: number[];
   lastMove: { prevSfen: string; usi: string } | null;
-  accepted: { usi: string; text: string; main: boolean }[];
-  /** The comment on the study's main move here, shown after answering. */
-  comment: string;
+  accepted: { usi: string; text: string; main: boolean; comment: string }[];
+  /** The study's comment on the move that led here. */
+  lastComment: string;
   dueAt: number;
   isNew: boolean;
 };
@@ -34,9 +34,9 @@ export function drillPositionsOf(startSfen: string, tree: MoveTree, side: DrillS
       seen.add(key);
       const accepted = n.children.flatMap((c, i) => {
         const m = pos.createMoveByUSI(c.usi);
-        return m ? [{ usi: c.usi, text: formatMove(pos, m), main: i === 0 }] : [];
+        return m ? [{ usi: c.usi, text: formatMove(pos, m), main: i === 0, comment: c.comment ?? "" }] : [];
       });
-      out.push({ sfen: pos.sfen, key, depth, path, lastMove: last, accepted, comment: n.children[0].comment ?? "" });
+      out.push({ sfen: pos.sfen, key, depth, path, lastMove: last, accepted, lastComment: last ? (n.comment ?? "") : "" });
     }
     n.children.forEach((c, i) => {
       const m = pos.createMoveByUSI(c.usi);
@@ -91,7 +91,7 @@ export class Drill {
          ease = excluded.ease, due_at = excluded.due_at, lapses = excluded.lapses, last_review_at = excluded.last_review_at`,
       studyId, side, key, next.repetitions, next.intervalDays, next.ease, next.dueAt, next.lapses, now,
     );
-    return { correct: !!hit, main: !!hit?.main, accepted: pos.accepted, comment: pos.comment, dueAt: next.dueAt };
+    return { correct: !!hit, main: !!hit?.main, accepted: pos.accepted, dueAt: next.dueAt };
   }
 
   /** Due positions per study and side, for studies that have been drilled at least once. */

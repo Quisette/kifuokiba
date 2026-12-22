@@ -1,36 +1,39 @@
-// The language of the course: English or Traditional Chinese, chosen per device
-// like the theme. The rest of the app is in English.
+// The language of the learning pages (the course, the opening lines and their
+// drill): Japanese unless changed, chosen per device like the theme. The rest of
+// the app is in English.
 import { computed, ref } from "vue";
 import { CHAPTERS } from "../core/lessons/index";
-import { inChinese } from "../core/lessons/zh";
+import { translate, type Lang } from "../core/lessons/translate";
 
-export type LessonLang = "en" | "zh";
-const KEY = "kifu.lessonLang";
+export const LANGS: { id: Lang; name: string; html: string }[] = [
+  { id: "ja", name: "日本語", html: "ja" },
+  { id: "en", name: "English", html: "en" },
+  { id: "zh", name: "中文", html: "zh-Hant" },
+];
+const KEY = "kifu.learnLang";
 
-function read(): LessonLang {
+function read(): Lang {
   try {
-    const v = localStorage.getItem(KEY);
-    if (v === "en" || v === "zh") return v;
+    return LANGS.find((l) => l.id === localStorage.getItem(KEY))?.id ?? "ja";
   } catch {
-    /* storage unavailable */
+    return "ja"; // storage unavailable
   }
-  return navigator.language.startsWith("zh") ? "zh" : "en";
 }
 
-export const lessonLang = ref<LessonLang>(read());
-export function switchLessonLang() {
-  lessonLang.value = lessonLang.value === "zh" ? "en" : "zh";
+export const lessonLang = ref<Lang>(read());
+export function setLessonLang(lang: Lang) {
+  lessonLang.value = lang;
   try {
-    localStorage.setItem(KEY, lessonLang.value);
+    localStorage.setItem(KEY, lang);
   } catch {
     /* the choice lasts for this visit */
   }
 }
 
-const zhChapters = CHAPTERS.map(inChinese);
-export const chapters = computed(() => (lessonLang.value === "zh" ? zhChapters : CHAPTERS));
+const byLang = Object.fromEntries(LANGS.map((l) => [l.id, CHAPTERS.map((c) => translate(c, l.id))]));
+export const chapters = computed(() => byLang[lessonLang.value]);
 export const lessons = computed(() => chapters.value.flatMap((c) => c.lessons));
-/** For the lang attribute; undefined leaves the page's own. */
-export const htmlLang = computed(() => (lessonLang.value === "zh" ? "zh-Hant" : undefined));
-/** One of two wordings, by the course's language. */
-export const say = (en: string, zh: string) => (lessonLang.value === "zh" ? zh : en);
+/** For the lang attribute. */
+export const htmlLang = computed(() => LANGS.find((l) => l.id === lessonLang.value)!.html);
+/** One of three wordings, by the language chosen. */
+export const say = (ja: string, en: string, zh: string) => ({ ja, en, zh })[lessonLang.value];

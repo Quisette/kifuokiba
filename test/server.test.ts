@@ -805,7 +805,7 @@ describe("drilling a study", () => {
     expect(black.positions.map((p: { depth: number }) => p.depth)).toEqual([0, 2]);
     const second = black.positions[1];
     expect(second.accepted.map((a: { usi: string; main: boolean }) => [a.usi, a.main])).toEqual([["2g2f", true], ["6g6f", false]]);
-    expect(second.comment).toBe("居飛車");
+    expect(second.accepted[0].comment).toBe("居飛車");
     expect(second.lastMove.usi).toBe("3c3d");
     expect(second.path).toEqual([0, 0]);
     // ☖ answers △3四歩 and △8四歩; after ☗6六歩 the study has no ☖ move, so nothing is asked there.

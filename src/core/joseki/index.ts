@@ -1,7 +1,8 @@
-// Opening lines (定跡) to browse and drill. lines.json holds move sequences
-// only, read from the pages named as each opening's sources: no text, no
-// diagrams and no judgement of who stands better. The names here are ours.
-import { MoveTree, parseTree } from "../movetree.js";
+// Opening lines (定跡) to browse and drill. lines.json holds move sequences,
+// read from the pages named as each opening's sources, with none of their text
+// or diagrams. notes.json holds the reasons for the moves in Traditional Chinese,
+// written for this app with those pages as reference. The names here are ours.
+import { MoveTree, movesInOrder, parseTree } from "../movetree.js";
 import data from "./lines.json";
 
 /** The sites the moves were read from, by address. */
@@ -43,11 +44,33 @@ const o = (id: string, title: string, jp: string, side: Joseki["side"] = "black"
   return { id, title, jp, side, sources, start, moves, positions, lines: sizes.reduce((n, s) => n + s[0], 0), count: sizes.reduce((n, s) => n + s[1], 0) };
 };
 
+/** The reasons for an opening's moves, by the move's place in the text form and the move: "12 4c4d", or "b3 4c4d" in its second later position. 0 is the start. */
+export type JosekiNotes = Record<string, string>;
+const place = (at: number | undefined, n: number) => (at === undefined ? "" : "abcdefghijklmnopqrstuvwxyz"[at]) + n;
+/** An opening's tree, or that of one of its later positions, with the reasons as comments. */
+export function josekiTree(j: Joseki, notes: JosekiNotes = {}, at?: number): MoveTree {
+  const root = parseTree(at === undefined ? j.moves : j.positions[at].moves);
+  const start = notes[place(at, 0)];
+  if (start) root.comment = start;
+  movesInOrder(root).forEach((m, i) => {
+    const text = notes[`${place(at, i + 1)} ${m.usi}`];
+    if (text) m.comment = text;
+  });
+  return root;
+}
+/** The reasons are loaded when first needed: they are larger than the moves. */
+export async function josekiNotes(id: string): Promise<JosekiNotes> {
+  const all = (await import("./notes.json")).default as Record<string, JosekiNotes>;
+  return all[id] ?? {};
+}
+export const findJoseki = (id: string) => JOSEKI.flatMap((g) => g.items).find((j) => j.id === id);
+
 export const JOSEKI: JosekiGroup[] = [
   {
     title: "Yagura",
     jp: "矢倉",
     items: [
+      o("yagura-77gin", "Fifth move ☗7七銀", "5手目▲7七銀"),
       o("yagura-66fu", "Fifth move ☗6六歩", "5手目▲6六歩"),
       o("yagura-kyusen-bogin", "Against the quick climbing silver", "対△急戦棒銀"),
       o("yagura-yodo", "Against the feint ranging rook", "対△陽動振り飛車"),
@@ -110,7 +133,9 @@ export const JOSEKI: JosekiGroup[] = [
       o("yoko-23fu-42gyoku", "☖2三歩: ☖4二玉", "△2三歩型 △4二玉", "white"),
       o("yoko-ai", "Both take the side pawn: ☗7七銀", "相横歩取り ▲7七銀型"),
       o("yoko-toyoshima", "☗ offers the pawn: Toyoshima's ☖2三歩", "▲横歩取らせ 豊島新手"),
+      o("yoko-nagaoka", "Side lines after a book: double static rook", "相居飛車の変化"),
       o("yoko-maruhi", "Side lines after a book: rare moves", "マル秘定跡の先の変化"),
+      o("yoko-45kaku-segawa", "☖4五角: Segawa's answer", "△4五角 瀬川流対策"),
     ],
   },
   {
@@ -249,6 +274,7 @@ export const JOSEKI: JosekiGroup[] = [
       o("mukai-sakata", "Sakata's opposing rook", "阪田流向かい飛車", "white"),
       o("mukai-direct-65", "Direct opposing rook: ☗6五角", "ダイレクト向かい飛車 ▲6五角型", "white"),
       o("mukai-direct-9", "Direct opposing rook holding the ninth file", "ダイレクト向かい飛車 9筋位取り型", "white"),
+      o("mukai-kakukokan", "Attacking ideas after a bishop exchange", "角交換振り飛車の仕掛け", "white"),
       o("mukai-anaguma", "Against Anaguma", "△向かい飛車 対▲居飛車穴熊", "white"),
     ],
   },
@@ -268,6 +294,7 @@ export const JOSEKI: JosekiGroup[] = [
       o("aifuri-san-ana", "Third-file rook with Anaguma", "▲三間飛車穴熊 対△四間飛車矢倉"),
       o("aifuri-san-mukai", "Third-file rook against the opposing rook", "▲三間飛車 対△向かい飛車"),
       o("aifuri-aisangen", "Both on the third file", "相三間飛車 ▲金無双"),
+      o("aifuri-75fu", "☗7五歩 met by a bishop exchange", "▲7五歩に角交換", "white"),
       o("aifuri-abe", "Against Abe's line", "阿部流対策"),
       o("aifuri-shi-san", "Fourth-file against third-file rook", "▲四間飛車 対△三間飛車"),
       o("aifuri-tome", "Both close the diagonal", "角筋を止め合う序盤"),
@@ -295,6 +322,7 @@ export const JOSEKI: JosekiGroup[] = [
     items: [
       o("kishu-sujichigai", "Against the off-line bishop", "筋違い角対策", "white"),
       o("kishu-74fu", "☖7四歩 strategy", "△7四歩戦法", "white"),
+      o("shote-58gyoku", "First move ☗5八玉", "初手▲5八玉"),
       o("shote-16fu", "First move ☗1六歩", "初手▲1六歩"),
       o("shote-78gin", "First move ☗7八銀", "初手▲7八銀"),
       o("shote-68gin", "First move ☗6八銀", "初手▲6八銀"),

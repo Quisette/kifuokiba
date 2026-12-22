@@ -1,12 +1,12 @@
 <template>
   <div class="page" :lang="htmlLang">
-    <PageHead :title="lesson?.title ?? 'Lesson'" :jp="lesson?.jp === lesson?.title ? '' : lesson?.jp">
+    <PageHead :title="lesson?.title ?? 'Lesson'" :jp="lessonLang === 'ja' || lesson?.jp === lesson?.title ? '' : lesson?.jp">
       <template v-if="lesson" #sub>{{ lesson.summary }}</template>
-      <button type="button" class="btn small" :lang="lessonLang === 'zh' ? 'en' : 'zh-Hant'" @click="switchLessonLang">{{ lessonLang === "zh" ? "English" : "中文" }}</button>
-      <a class="btn small" href="#/learn">{{ say("All lessons", "所有課程") }}</a>
+      <LangPicker />
+      <a class="btn small" href="#/learn">{{ say("レッスン一覧", "All lessons", "所有課程") }}</a>
     </PageHead>
-    <div v-if="!lesson" class="empty">{{ say("There is no such lesson.", "沒有這一課。") }} <a href="#/learn">{{ say("All lessons", "所有課程") }}</a></div>
-    <div v-else-if="!loaded" class="empty">{{ say("Loading…", "載入中…") }}</div>
+    <div v-if="!lesson" class="empty">{{ say("そのレッスンはありません。", "There is no such lesson.", "沒有這一課。") }} <a href="#/learn">{{ say("レッスン一覧", "All lessons", "所有課程") }}</a></div>
+    <div v-else-if="!loaded" class="empty">{{ say("読み込み中…", "Loading…", "載入中…") }}</div>
     <div v-else class="layout">
       <div class="board">
         <ShogiBoard
@@ -16,33 +16,34 @@
           :arrows="arrows"
           :allow-move="step.kind === 'play' && state === 'ask' && !over"
           :flip="flip"
-          :black-name="flip ? say('Opponent', '對方') : say('You', '你')"
-          :white-name="flip ? say('You', '你') : say('Opponent', '對方')"
+          :black-name="flip ? say('相手', 'Opponent', '對方') : say('あなた', 'You', '你')"
+          :white-name="flip ? say('あなた', 'You', '你') : say('相手', 'Opponent', '對方')"
           :max-height="620"
           @move="answer"
         />
       </div>
       <div class="side">
         <section v-if="over" class="panel box">
-          <div class="verdict good" role="status">{{ say("Lesson done", "這一課完成了") }}</div>
+          <div class="verdict good" role="status">{{ say("レッスン完了", "Lesson done", "這一課完成了") }}</div>
+          <p v-if="message" class="text">{{ message }}</p>
           <div class="row">
-            <a v-if="following" class="btn primary" :href="`#/lesson/${following.id}`">{{ say("Next: ", "下一課：") }}{{ following.title }}</a>
-            <a v-else class="btn primary" href="#/learn">{{ say("All lessons", "所有課程") }}</a>
-            <button type="button" class="btn" @click="open(0)">{{ say("Do it again", "再上一次") }}</button>
+            <a v-if="following" class="btn primary" :href="`#/lesson/${following.id}`">{{ say("次へ：", "Next: ", "下一課：") }}{{ following.title }}</a>
+            <a v-else class="btn primary" href="#/learn">{{ say("レッスン一覧", "All lessons", "所有課程") }}</a>
+            <button type="button" class="btn" @click="open(0)">{{ say("もう一度", "Do it again", "再上一次") }}</button>
           </div>
           <template v-if="lesson.related?.length">
-            <div class="cap">{{ say("Go on in the app", "在程式裡繼續") }}</div>
+            <div class="cap">{{ say("アプリで続ける", "Go on in the app", "在程式裡繼續") }}</div>
             <a v-for="l in lesson.related" :key="l.href" :href="l.href">{{ l.label }}</a>
           </template>
           <template v-if="lesson.reading?.length">
-            <div class="cap">{{ say("Further reading", "延伸閱讀") }}</div>
+            <div class="cap">{{ say("もっと読む", "Further reading", "延伸閱讀") }}</div>
             <a v-for="l in lesson.reading" :key="l.href" :href="l.href" target="_blank" rel="noopener noreferrer">{{ l.label }}</a>
           </template>
         </section>
         <section v-else class="panel box">
-          <ol class="steps" :aria-label="say('Steps', '小節')">
+          <ol class="steps" :aria-label="say('ステップ', 'Steps', '小節')">
             <li v-for="(_, i) in lesson.steps" :key="i">
-              <button type="button" :class="{ on: i === index }" :aria-current="i === index ? 'step' : undefined" :aria-label="say(`Step ${i + 1}`, `第 ${i + 1} 節`)" :disabled="i > furthest" @click="open(i)">{{ i + 1 }}</button>
+              <button type="button" :class="{ on: i === index }" :aria-current="i === index ? 'step' : undefined" :aria-label="say(`ステップ ${i + 1}`, `Step ${i + 1}`, `第 ${i + 1} 節`)" :disabled="i > furthest" @click="open(i)">{{ i + 1 }}</button>
             </li>
           </ol>
           <template v-if="step.kind === 'text'">
@@ -69,19 +70,21 @@
             </div>
           </template>
           <div role="status" class="feedback">
-            <div v-if="state === 'right'" class="verdict good">✓ {{ shown ? say("This is the move", "就是這一手") : say("Right", "正確") }}</div>
-            <div v-else-if="state === 'wrong'" class="verdict bad">✗ {{ say("Not this one", "不是這個") }}</div>
+            <div v-if="state === 'right'" class="verdict good">✓ {{ shown ? say("この手です", "This is the move", "就是這一手") : say("正解", "Right", "正確") }}</div>
+            <div v-else-if="state === 'wrong'" class="verdict bad">✗ {{ say("これではありません", "Not this one", "不是這個") }}</div>
             <p v-if="message" class="text">{{ message }}</p>
-            <p v-if="hinted && state !== 'right' && step.kind === 'play'" class="text hint"><b>{{ say("Hint.", "提示：") }}</b> {{ step.turns[turn].hint }}</p>
+            <p v-if="hinted && state !== 'right' && step.kind === 'play'" class="text hint"><b>{{ say("ヒント：", "Hint.", "提示：") }}</b> {{ step.turns[turn].hint }}</p>
           </div>
+          <WaitBar :ms="wait" />
           <div class="row">
-            <button v-if="step.kind === 'play' && state === 'wrong'" type="button" class="btn primary" @click="retry">{{ say("Try again", "再試一次") }}</button>
+            <button v-if="step.kind === 'play' && state === 'wrong'" type="button" class="btn primary" @click="retry">{{ say("もう一度指す", "Try again", "再試一次") }}</button>
             <template v-if="step.kind === 'play' && (state === 'ask' || state === 'wrong')">
-              <button v-if="!hinted" type="button" class="btn" @click="hinted = true">{{ say("Hint", "提示") }}</button>
-              <button v-if="hinted || state === 'wrong'" type="button" class="btn" @click="show">{{ say("Show the move", "直接看答案") }}</button>
+              <button v-if="!hinted" type="button" class="btn" @click="hinted = true">{{ say("ヒント", "Hint", "提示") }}</button>
+              <button v-if="hinted || state === 'wrong'" type="button" class="btn" @click="show">{{ say("答えを見る", "Show the move", "直接看答案") }}</button>
             </template>
-            <button v-if="step.kind === 'text' || (state === 'right' && lastTurn)" type="button" class="btn primary" @click="next">{{ index === lesson.steps.length - 1 ? say("Finish", "完成") : say("Next →", "下一節 →") }}</button>
-            <span v-if="step.kind === 'play' && step.turns.length > 1" class="muted small">{{ say(`Move ${turn + 1} of ${step.turns.length}`, `第 ${turn + 1}／${step.turns.length} 手`) }}</span>
+            <!-- A right answer moves on by itself; an answer that was shown waits. -->
+            <button v-if="step.kind === 'text' || (state === 'right' && lastTurn && shown)" type="button" class="btn primary" @click="next">{{ index === lesson.steps.length - 1 ? say("完了", "Finish", "完成") : say("次へ →", "Next →", "下一節 →") }}</button>
+            <span v-if="step.kind === 'play' && step.turns.length > 1" class="muted small">{{ say(`${turn + 1}／${step.turns.length} 手目`, `Move ${turn + 1} of ${step.turns.length}`, `第 ${turn + 1}／${step.turns.length} 手`) }}</span>
           </div>
         </section>
       </div>
@@ -94,11 +97,14 @@
 // only keeps how far the lesson got.
 import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
 import { Color, Position } from "tsshogi";
+import LangPicker from "../components/LangPicker.vue";
 import PageHead from "../components/PageHead.vue";
 import ShogiBoard from "../components/ShogiBoard.vue";
+import WaitBar from "../components/WaitBar.vue";
+import { useAutoNext } from "../autoNext";
 import { api, toast, type LessonProgress } from "../api";
 import { route } from "../router";
-import { htmlLang, lessonLang, lessons, say, switchLessonLang } from "../lessonLang";
+import { htmlLang, lessonLang, lessons, say } from "../lessonLang";
 import { afterMove, answers, meets, missText, type Choice, type ChooseStep, type PlayStep, type Step } from "../../core/lesson";
 import { moveText } from "../../core/notation";
 
@@ -127,6 +133,7 @@ const asked = ref("");
 const sfen = ref("");
 const lastMove = ref<{ prevSfen: string; usi: string } | null>(null);
 let timer = 0;
+const { wait, start: moveOn, stop } = useAutoNext(() => next());
 
 const step = computed<Step>(() => lesson.value!.steps[index.value]);
 const lastTurn = computed(() => step.value.kind !== "play" || turn.value === step.value.turns.length - 1);
@@ -148,6 +155,7 @@ const choiceText = (c: Choice) => c.text ?? moveText(step.value.sfen, c.usi!);
 
 function open(i: number) {
   clearTimeout(timer);
+  stop();
   over.value = false;
   index.value = i;
   furthest.value = Math.max(furthest.value, i);
@@ -165,7 +173,7 @@ function ask(position: string, last: typeof lastMove.value) {
   round.value++;
 }
 function save(i: number, done: boolean) {
-  api.put(`/api/lessons/${lesson.value!.id}`, { step: i, done }).catch((e) => toast(`${say("Progress not saved", "進度沒有存到")}: ${e instanceof Error ? e.message : e}`));
+  api.put(`/api/lessons/${lesson.value!.id}`, { step: i, done }).catch((e) => toast(`${say("進み具合を保存できませんでした", "Progress not saved", "進度沒有存到")}: ${e instanceof Error ? e.message : e}`));
 }
 
 function answer(usi: string) {
@@ -186,6 +194,7 @@ function answer(usi: string) {
   state.value = "right";
   if (!t.reply) {
     said.value = () => (step.value as PlayStep).done;
+    if (!shown.value) moveOn(message.value);
     return;
   }
   said.value = () => "";
@@ -195,7 +204,7 @@ function answer(usi: string) {
     turn.value++;
     ask(next.sfen, { prevSfen: after.sfen, usi: reply });
     const text = moveText(after.sfen, reply);
-    said.value = () => say(`Right. The answer: ${text}.`, `正確。對方的應手：${text}。`);
+    said.value = () => say(`正解。相手の応手は ${text} です。`, `Right. The answer: ${text}.`, `正確。對方的應手：${text}。`);
   }, 800);
 }
 function retry() {
@@ -233,8 +242,10 @@ function choose(i: number) {
   pointed.value = -1;
   state.value = c.right ? "right" : "wrong";
   said.value = () => (step.value as ChooseStep).choices[i].why;
+  if (c.right) moveOn(message.value);
 }
 function next() {
+  stop();
   if (index.value < lesson.value!.steps.length - 1) return open(index.value + 1);
   save(index.value, true);
   over.value = true;

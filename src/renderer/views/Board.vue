@@ -226,7 +226,8 @@ import AddToNotebook from "../components/AddToNotebook.vue";
 import ThreatCheck from "../components/ThreatCheck.vue";
 import { liveSearch, LiveResult } from "../live";
 import { setupProblems } from "../../core/setup";
-import { MoveTree, emptyTree, formatTree, hasComments, hasVariations, parseTree, pruneIllegal, recordToTree, selectedLine, treeToRecord } from "../../core/movetree";
+import { MoveTree, addComments, emptyTree, formatTree, hasComments, hasVariations, parseTree, pruneIllegal, recordToTree, selectedLine, treeToRecord } from "../../core/movetree";
+import { findJoseki, josekiNotes, josekiTree } from "../../core/joseki/index";
 
 type Alt = { index: number; text: string };
 type Step = { sfen: string; usi: string; text: string; ply: number; prevSfen: string; node: MoveTree; index: number; alts: Alt[] };
@@ -248,6 +249,8 @@ const cursor = ref(0);
 const flip = ref(route.query.get("flip") === "1");
 const backHref = route.query.get("back") ? "#/" + route.query.get("back") : "";
 // The game this board was opened from, which its variations can be saved into.
+/** The opening line shown, and which of its later positions: "yagura-kani.0". */
+const opening = route.query.get("joseki") ?? "";
 const gameId = ref(Number(route.query.get("game")) || 0);
 // A saved study (#/board/<id>) saves itself as it changes; other boards live in the URL only.
 const studyId = ref(Number(route.params[0]) || 0);
@@ -440,6 +443,7 @@ watch([start, tree, path, cursor, flip, gameId, studyId], () => {
     if (start.value !== STANDARD) q.set("sfen", start.value);
     if (tree.value.children.length) q.set("moves", formatTree(tree.value));
     if (gameId.value) q.set("game", String(gameId.value));
+    if (opening) q.set("joseki", opening);
   }
   if (path.value.some((i) => i)) q.set("path", path.value.join("."));
   if (cursor.value !== moves.value.length) q.set("ply", String(cursor.value));
@@ -516,6 +520,12 @@ async function deleteStudy(st: StudySummary) {
   await api.del(`/api/studies/${st.id}`);
   if (st.id === studyId.value) detach();
   await loadStudies();
+}
+// An opening line brings the reasons for its moves.
+async function bringOpeningNotes() {
+  const [id, at] = opening.split(".");
+  const j = findJoseki(id);
+  if (j) addComments(tree.value, josekiTree(j, await josekiNotes(id), at ? Number(at) : undefined));
 }
 // A board opened from a game brings the game's comments onto its main line.
 async function bringGameComments() {
@@ -692,6 +702,7 @@ onMounted(async () => {
   }
   if (studyId.value) await loadStudy(studyId.value);
   else if (gameId.value) await bringGameComments();
+  else if (opening) await bringOpeningNotes();
   void loadStudies();
   analyse();
 });

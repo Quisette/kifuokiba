@@ -1,10 +1,13 @@
-// The course in Traditional Chinese. zh.json holds each lesson's texts in the
-// order eachText visits them, with a mark of the English they were made from:
-// after changing a lesson, the tests ask for its translation to be gone over.
+// The course in other languages. ja.json and zh.json hold each lesson's texts in
+// the order eachText visits them, with a mark of the English they were made from:
+// after changing a lesson, the tests ask for its translations to be gone over.
 import type { Chapter, Lesson, Step } from "../lesson.js";
-import data from "./zh.json" with { type: "json" };
+import ja from "./ja.json" with { type: "json" };
+import zh from "./zh.json" with { type: "json" };
 
-const ZH: { chapters: Record<string, string>; lessons: Record<string, { of: string; text: string[] }> } = data;
+export type Lang = "ja" | "en" | "zh";
+type Texts = { chapters: Record<string, string>; lessons: Record<string, { of: string; text: string[] }> };
+const TEXTS: Record<Exclude<Lang, "en">, Texts> = { ja, zh };
 
 /** A copy of a lesson with every text put through `f`. */
 export function eachText(l: Lesson, f: (text: string) => string): Lesson {
@@ -44,17 +47,19 @@ export function markOf(l: Lesson): string {
   return (h >>> 0).toString(36);
 }
 
-export const translated = (id: string) => ZH.lessons[id];
+export const translated = (id: string, lang: Exclude<Lang, "en">) => TEXTS[lang].lessons[id];
 
-/** The chapter in Chinese; a text without a translation stays English. */
-export function inChinese(c: Chapter): Chapter {
+/** The chapter in that language; a text without a translation stays English. */
+export function translate(c: Chapter, lang: Lang): Chapter {
+  if (lang === "en") return c;
+  const t = TEXTS[lang];
   return {
     ...c,
-    title: ZH.chapters[c.title] ?? c.title,
+    title: t.chapters[c.title] ?? c.title,
     lessons: c.lessons.map((l) => {
-      const texts = ZH.lessons[l.id]?.text ?? [];
+      const texts = t.lessons[l.id]?.text ?? [];
       let i = 0;
-      return eachText(l, (t) => texts[i++] ?? t);
+      return eachText(l, (text) => texts[i++] ?? text);
     }),
   };
 }
