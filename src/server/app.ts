@@ -530,6 +530,7 @@ export function createApp(opts: AppOptions) {
     return cards.create(b.gameId, b.ply, b.note, b.guess);
   });
   route("GET", "/api/cards/:id", (_r, _u, p) => cards.get(id(p)) ?? Promise.reject(new HttpError(404, "card not found")));
+  route("GET", "/api/cards/:id/why", (_r, _u, p) => cards.why(id(p)) ?? Promise.reject(new HttpError(404, "no such card")));
   route("POST", "/api/cards/:id/answer", (_r, _u, p, body) => cards.answer(id(p), (body as { usi: string }).usi));
   route("POST", "/api/cards/:id/rate", (_r, _u, p, body) => {
     const b = body as { rating: "again" | "hard" | "good" | "easy"; usi?: string; loss?: number | null };

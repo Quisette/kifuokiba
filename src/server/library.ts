@@ -11,6 +11,7 @@ import { getSituationText } from "../core/score.js";
 import { moveKinds } from "../core/movekind.js";
 import { moveText } from "../core/notation.js";
 import { passedPosition } from "../core/threat.js";
+import { WhyFact, explainMistake } from "../core/why.js";
 
 export type ImportResult =
   | { status: "added"; id: number; name: string }
@@ -80,6 +81,25 @@ export type GameFilter = {
 const LIST_COLUMNS = `id, black, white, date, event, time_control, source, result, end_reason, move_count,
   strategy, opening, black_opening, white_opening, black_style, white_style, black_castle, white_castle,
   matchup, analysis_status, accuracy_black, accuracy_white, turning_ply, imported_at, file_name`;
+
+/** Moves from 疑問手 up get an explanation. */
+const WHY_LEVEL = 2;
+
+type EvaluatedPly = { sfen: string; usi: string; pv: string; mate: number | null };
+/** Why the move between two evaluated positions was a mistake, from the engine lines stored with them. */
+export function whyFacts(before: EvaluatedPly, after: EvaluatedPly): WhyFact[] {
+  const sign = before.sfen.split(" ")[1] === "b" ? 1 : -1;
+  // A mate for the side `s` (1 = the mover); huge values stand for "resigned", not a count.
+  const mateFor = (p: EvaluatedPly, s: number) => (p.mate && p.mate * sign * s > 0 && Math.abs(p.mate) < 1000 ? Math.abs(p.mate) : null);
+  return explainMistake({
+    sfen: before.sfen,
+    played: after.usi,
+    bestPv: before.pv,
+    replyPv: after.pv,
+    mateMissed: mateFor(after, 1) ? null : mateFor(before, 1),
+    mateAllowed: mateFor(before, -1) ? null : mateFor(after, -1),
+  });
+}
 
 /** Games shorter than this are deduplicated by players and date as well as moves. */
 const SHORT_GAME = 30;
@@ -405,6 +425,7 @@ export class Library {
         side: p.ply === 0 ? "" : sideOfMove(row.initial_sfen, p.ply),
         cardId: cards.find((c) => c.ply === p.ply)?.id ?? null,
         threatText: threatText(p.ply, p.threat_usi),
+        why: p.level >= WHY_LEVEL && p.ply > 0 ? whyFacts(plies[p.ply - 1], p) : [],
         // The move ignored the threat: the opponent's best reply is exactly it.
         missedThreat: !!p.threat_usi && p.threat_usi === p.best_usi,
       })),

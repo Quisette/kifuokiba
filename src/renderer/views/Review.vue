@@ -130,6 +130,7 @@
               <span class="muted" style="font-family: var(--sans); font-size: 12px"> −{{ card.loss.toFixed(1) }} pts</span>
             </span>
           </div>
+          <WhyFacts v-if="why.length" :facts="why" title="Why the game move was a mistake" />
           <div v-if="card.threatText" class="threat-note">狙いの見落とし · In the game you ignored the threat <b class="serif">{{ card.threatText }}</b>.</div>
           <div v-if="card.pvText" class="muted pv">読み筋 {{ card.pvText }}</div>
           <div class="row">
@@ -183,6 +184,7 @@ import { route } from "../router";
 import { Rating } from "../../core/sm2";
 import { scheduleCard, SchedulerName } from "../../core/scheduler";
 import ShogiBoard from "../components/ShogiBoard.vue";
+import WhyFacts from "../components/WhyFacts.vue";
 import AddToNotebook from "../components/AddToNotebook.vue";
 
 type Answer = {
@@ -205,6 +207,14 @@ const deck = ref(route.query.get("deck") ? `deck:${route.query.get("deck")}` : r
 // A prep sheet link practises all of that opponent's cards, not just the due ones.
 const cram = ref(!!route.query.get("opponent"));
 const answer = ref<Answer | null>(null);
+const why = ref<{ kind: string; text: string }[]>([]);
+watch(answer, async (a) => {
+  why.value = [];
+  const id = card.value?.id;
+  if (!a || !id) return;
+  const facts = await api.get<typeof why.value>(`/api/cards/${id}/why`).catch(() => []);
+  if (card.value?.id === id && answer.value) why.value = facts;
+});
 const checking = ref(false);
 const hint = ref(false);
 const notebookOpen = ref(false);

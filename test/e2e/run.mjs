@@ -546,6 +546,17 @@ try {
   }
   await shot("08e-drill");
 
+  // A mistake comes with checked reasons, on the game and on its card.
+  const reasoned = [];
+  for (const g of await api("GET", "/api/games")) for (const p of (await api("GET", `/api/games/${g.id}`)).plies) if (p.why.length) reasoned.push([g.id, p.ply, p.why]);
+  console.log("reasons:", reasoned.length, reasoned.slice(0, 5).map((r) => r[2].map((f) => f.text).join(" / ")));
+  if (reasoned.length) {
+    await page.goto(base + `/#/game/${reasoned[0][0]}?ply=${reasoned[0][1]}`);
+    await page.waitForSelector(".why li");
+    check((await page.textContent(".why")).includes(reasoned[0][2][0].text), "a mistake shows why it was one");
+    await shot("03g-why");
+  }
+
   // Strategy tags from (a mock of) bioshogi: turned on in Settings, shown on the game, used as a filter.
   if (process.platform !== "win32") {
     await api("PUT", "/api/settings", { bioshogi: { enabled: true, path: "", ruby: path.join(root, "tools/mock-bioshogi.mjs") } });

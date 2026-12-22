@@ -87,6 +87,8 @@ export type Ply = {
   cardId: number | null;
   /** For 悪手+: the opponent's threat before this move, and whether the move ignored it. */
   threatText: string;
+  /** Checked facts about why a mistake was one. */
+  why: { kind: string; text: string }[];
   missedThreat: boolean;
 };
 

@@ -70,6 +70,7 @@
           <button type="button" class="btn bad" :disabled="!nextMistake" title="Next mistake (])" @click="nextMistake && jump(nextMistake)">悪手 ▶</button>
           <button type="button" class="btn" title="Flip the board (f)" @click="flip = !flip">Flip</button>
         </div>
+        <WhyFacts v-if="!variation.length && game.plies[cursor]?.why.length" :facts="game.plies[cursor].why" :title="`Why ${game.plies[cursor].text} was a mistake`" />
         <div v-if="variation.length" class="var">
           <div v-if="activeBranch" class="branch-note">
             <b>変化 from the file</b>: {{ activeBranch.texts.join(" ") }}
@@ -260,6 +261,7 @@ import { InitialPositionSFEN, Move, Position, formatPV } from "tsshogi";
 import { api, evalText, GameDetail, live, resultChar, toast, winRate } from "../api";
 import { go, route } from "../router";
 import ShogiBoard from "../components/ShogiBoard.vue";
+import WhyFacts from "../components/WhyFacts.vue";
 import EvalGraph from "../components/EvalGraph.vue";
 import AddToNotebook from "../components/AddToNotebook.vue";
 import SecondOpinion from "../components/SecondOpinion.vue";

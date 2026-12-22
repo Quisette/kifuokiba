@@ -85,6 +85,24 @@ Ordered by value for the daily study loop. ✅ marks items that are built.
 - **Use.** The library's Tag filter and search cover both kinds of tag; the game view lists them by side and jumps to the move; Stats scores the ones I used and faced.
 - **Tests** use `tools/mock-bioshogi.mjs`. `BIOSHOGI_PATH=… npm test` also runs the real one.
 
+### Why a move was a mistake
+
+`core/why.ts` turns the engine lines already stored around a mistake into short facts. The rule is: fixed sentences, no generated prose, and a fact only when the board and the engine's line agree.
+
+- *Taken for nothing*: the engine's reply captures a piece worth more than a pawn and no legal recapture exists. *Guard moved*: the same, and the moved piece was its only guard.
+- *両取り*: two targets (no pawns), each a king, undefended or worth more than the forking piece, which itself can't be taken; and the line goes on to take one.
+- *Material*: what the line wins and loses, up to 9 moves, never stopping in mid-exchange, and only if the best line comes out at least 2 pawns better.
+- *Mates* allowed and missed come from the engine's mate scores and are listed first.
+- Computed when shown, not stored, so better evals give better reasons. Not yet run against a real engine.
+- Next: 詰めろ missed. It needs a real mate search after a pass and is claimed only when proven; a mate-in-1 check alone misses most of them.
+- Not to be added as they stand: 素抜き (a plain skewer test fires far too often), castle strength, plans.
+
+### Data from elsewhere
+
+- Tsume: Crossing-Void/tsume-shogi, downloaded on request because it states no licence (`fetchers/github-tsume.ts`).
+- Worth adding, all MIT according to their release pages: YaneuraOu's 新ペタショック定跡 (2.33 million positions; needs an on-disk book reader first) and 互角局面集2025 (even positions to play from).
+- Never in this public repository: kifu or commentary collected from other sites.
+
 ### Ideas from the December review
 
 Ranked for what makes a player stronger, after comparing with other tools (including ShogiHome):
