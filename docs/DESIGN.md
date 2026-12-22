@@ -89,7 +89,7 @@ Ordered by value for the daily study loop. ✅ marks items that are built.
 
 Ranked for what makes a player stronger, after comparing with other tools (including ShogiHome):
 
-1. **Engine robustness** (first, because some of these can store wrong evals): a late `bestmove` after a timeout, node limits timing out falsely, evals cached after Stop, two engines launched at once, the cache ignoring engine options, and one crash emptying the whole queue.
+1. ✅ **Engine robustness** (first, because some of these could store wrong evals): a late `bestmove` after a timeout, node limits timing out falsely, evals cached after Stop, two engines launched at once, the cache ignoring engine options, and one crash emptying the whole queue.
 2. **咎め損ね Missed punishments.** A label and deck for positions where the opponent had just blundered and I let them off.
 3. **Spaced repetition for the opening drill**, on the pattern of `study_drill`.
 4. **実戦で答え合わせ Did it stick?** After an import, say which studied positions came up and whether I played them right. A repeat failure brings the card back.

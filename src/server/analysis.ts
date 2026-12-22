@@ -4,9 +4,13 @@
 import { EventEmitter } from "node:events";
 import { Position } from "tsshogi";
 import { Library } from "./library.js";
-import { UsiEngine, SearchLimit, SearchLine, SearchResult } from "./engine/usi.js";
+import { UsiEngine, optionsKey, SearchLimit, SearchLine, SearchResult } from "./engine/usi.js";
 import { EngineSettings } from "./settings.js";
 import { passedPosition } from "../core/threat.js";
+
+/** Crashes one game may cause before it is skipped, and skipped games in a row before giving up. */
+const TRIES_PER_GAME = 3;
+const MAX_FAILED_GAMES = 3;
 
 export type AnalysisStatus = {
   running: boolean;
@@ -18,7 +22,7 @@ export type AnalysisStatus = {
 };
 
 export function limitKey(s: EngineSettings): string {
-  return s.nodes ? `nodes:${s.nodes}` : `movetime:${s.movetimeMs}`;
+  return (s.nodes ? `nodes:${s.nodes}` : `movetime:${s.movetimeMs}`) + optionsKey(s.options);
 }
 
 function sideToMove(sfen: string): "black" | "white" {
@@ -103,13 +107,28 @@ export class AnalysisQueue extends EventEmitter {
     if (!s.path) throw new Error("No engine configured. Set the engine path in Settings.");
     const key = JSON.stringify([s.path, s.options]);
     if (this.engine && this.engine.running && this.engineKey === key) return this.engine;
-    await this.engine?.quit();
-    const e = new UsiEngine(s.path, s.options);
-    await e.start();
-    this.engine = e;
-    this.engineKey = key;
-    return e;
+    // Two callers at once share one launch instead of starting two engines.
+    if (this.launching?.key !== key) {
+      const before = this.launching?.engine.catch(() => undefined);
+      const engine = (async () => {
+        await before;
+        await this.engine?.quit();
+        const e = new UsiEngine(s.path, s.options);
+        await e.start();
+        this.engine = e;
+        this.engineKey = key;
+        return e;
+      })();
+      const launch = { key, engine };
+      this.launching = launch;
+      const clear = () => {
+        if (this.launching === launch) this.launching = null;
+      };
+      engine.then(clear, clear);
+    }
+    return this.launching!.engine;
   }
+  private launching: { key: string; engine: Promise<UsiEngine> } | null = null;
 
   /** One-off search used by card review and the "try a move" panel. */
   async searchPosition(position: string, sfenAfter: string, limit?: SearchLimit, multipv = 1) {
@@ -172,27 +191,51 @@ export class AnalysisQueue extends EventEmitter {
     this.running = true;
     this.stopRequested = false;
     this.error = "";
+    let failedInARow = 0;
     try {
       while (this.queue.length && !this.stopRequested) {
         const id = this.queue.shift()!;
-        try {
-          await this.analyseGame(id);
-        } catch (e) {
-          // Keep the evals found so far; the game can be queued again.
-          this.lib.db.run("UPDATE games SET analysis_status = 'none' WHERE id = ? AND analysis_status = 'queued'", id);
-          throw e;
+        // An engine that can't be started stops the queue; one that crashes is restarted.
+        // The evals found so far are kept, so another try goes on where it stopped.
+        let failure: unknown = null;
+        for (let attempt = 0; attempt < TRIES_PER_GAME && !this.stopRequested; attempt++) {
+          try {
+            await this.getEngine();
+          } catch (e) {
+            this.markNotAnalysed(id);
+            throw e;
+          }
+          try {
+            await this.analyseGame(id);
+            failure = null;
+            break;
+          } catch (e) {
+            failure = e;
+          }
         }
-        if (!this.stopRequested) this.done++;
+        if (failure) {
+          this.markNotAnalysed(id);
+          if (++failedInARow >= MAX_FAILED_GAMES) throw failure;
+          this.error = `Skipped a game: ${failure instanceof Error ? failure.message : String(failure)}`;
+          continue;
+        }
+        if (this.stopRequested) continue;
+        failedInARow = 0;
+        this.done++;
       }
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
-      for (const id of this.queue) this.lib.db.run("UPDATE games SET analysis_status = 'none' WHERE id = ? AND analysis_status = 'queued'", id);
+      for (const id of this.queue) this.markNotAnalysed(id);
       this.queue = [];
     } finally {
       this.running = false;
       this.current = null;
       this.emitStatus();
     }
+  }
+
+  private markNotAnalysed(id: number) {
+    this.lib.db.run("UPDATE games SET analysis_status = 'none' WHERE id = ? AND analysis_status = 'queued'", id);
   }
 
   private async analyseGame(id: number) {
@@ -235,7 +278,7 @@ export class AnalysisQueue extends EventEmitter {
     const factor = settings.verifyFactor ?? 0;
     if (factor > 1) {
       const deep: SearchLimit = settings.nodes ? { nodes: settings.nodes * factor } : { movetimeMs: settings.movetimeMs * factor };
-      const deepKey = settings.nodes ? `nodes:${settings.nodes * factor}` : `movetime:${settings.movetimeMs * factor}`;
+      const deepKey = limitKey({ ...settings, nodes: settings.nodes * factor, movetimeMs: settings.movetimeMs * factor });
       const flagged = this.lib.db
         .all<{ ply: number }>("SELECT ply FROM plies WHERE game_id = ? AND (level >= 2 OR missed != '') ORDER BY ply", id)
         .flatMap((r) => [r.ply - 1, r.ply]);
@@ -281,6 +324,7 @@ export class AnalysisQueue extends EventEmitter {
         if (cached) threat = cached.best_usi;
         else {
           const e = toBlackView(passed, await engine.search(`sfen ${passed}`, limit));
+          if (this.stopRequested) return; // cut short: not worth keeping
           this.lib.storeEval(passed, e, engine.name, key);
           threat = e.best;
         }

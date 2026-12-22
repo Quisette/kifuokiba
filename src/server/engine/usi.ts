@@ -49,12 +49,32 @@ export type SearchResult = {
 };
 
 const LAUNCH_TIMEOUT_MS = 30_000;
+/** How long past its movetime a search may run before it is told to stop. */
+const OVERRUN_MS = 60_000;
+/** A node- or depth-limited search has no time limit, but it must keep talking. */
+const SILENCE_MS = 120_000;
+/** After "stop", how long to wait for the bestmove before the engine counts as hung. */
+const STOP_GRACE_MS = 10_000;
+
+/** Settings that change an engine's speed or manners but not what its evals mean. */
+const NEUTRAL_OPTIONS = /^(USI_Hash|Hash|Threads|NumaPolicy|USI_Ponder|Stochastic_Ponder|USI_OwnBook|NetworkDelay2?|MinimumThinkingTime|SlowMover|RoundUpToFullSecond)$/;
+/** The part of the options that makes evals incomparable (another EvalDir, a style…), for cache keys. */
+export function optionsKey(options: Record<string, string | number>): string {
+  const parts = Object.keys(options)
+    .filter((k) => !NEUTRAL_OPTIONS.test(k))
+    .sort()
+    .map((k) => `${k}=${options[k]}`);
+  return parts.length ? "|" + parts.join(",") : "";
+}
 
 export class UsiEngine {
   private proc: ChildProcess | null = null;
   private lineHandlers: ((line: string) => void)[] = [];
   private queue: Promise<unknown> = Promise.resolve();
   private closed = false;
+  private searching = false;
+  private readonly overrunMs: number;
+  private readonly graceMs: number;
   name = "";
   author = "";
   options: EngineOption[] = [];
@@ -63,7 +83,11 @@ export class UsiEngine {
   constructor(
     readonly path: string,
     private readonly setOptions: Record<string, string | number> = {},
-  ) {}
+    limits: { overrunMs?: number; graceMs?: number } = {},
+  ) {
+    this.overrunMs = limits.overrunMs ?? OVERRUN_MS;
+    this.graceMs = limits.graceMs ?? STOP_GRACE_MS;
+  }
 
   get running(): boolean {
     return !!this.proc && !this.closed;
@@ -75,16 +99,33 @@ export class UsiEngine {
     this.proc?.send(line);
   }
 
-  private waitFor(pred: (line: string) => boolean, timeoutMs: number, onLine?: (line: string) => void): Promise<string> {
+  /**
+   * Resolves with the first line that matches. When time runs out, `onTimeout` may
+   * grant more (return the extra ms, once); otherwise it rejects. With `idle`, any
+   * line from the engine restarts the clock.
+   */
+  private waitFor(
+    pred: (line: string) => boolean,
+    timeoutMs: number,
+    onLine?: (line: string) => void,
+    more: { idle?: boolean; onTimeout?: () => number } = {},
+  ): Promise<string> {
     return new Promise((resolve, reject) => {
-      const timer =
-        timeoutMs > 0
-          ? setTimeout(() => {
-              cleanup();
-              reject(new Error(`engine timeout (${this.path})`));
-            }, timeoutMs)
-          : undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let extended = false;
+      const arm = (ms: number) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const extra = extended ? 0 : (more.onTimeout?.() ?? 0);
+          extended = true;
+          if (extra > 0) return arm(extra);
+          cleanup();
+          reject(new Error(`engine timeout (${this.path})`));
+        }, ms);
+      };
+      if (timeoutMs > 0) arm(timeoutMs);
       const handler = (line: string) => {
+        if (more.idle && !extended) arm(timeoutMs);
         onLine?.(line);
         if (pred(line)) {
           cleanup();
@@ -93,7 +134,7 @@ export class UsiEngine {
       };
       const onClose = () => {
         cleanup();
-        reject(new Error(`The engine stopped unexpectedly${this.exitInfo ? ` (${this.exitInfo})` : ""}. Analysis paused; start it again to continue.`));
+        reject(new Error(`The engine stopped unexpectedly${this.exitInfo ? ` (${this.exitInfo})` : ""}.`));
       };
       const cleanup = () => {
         if (timer) clearTimeout(timer);
@@ -107,7 +148,21 @@ export class UsiEngine {
   private closeHandlers: (() => void)[] = [];
   private exitInfo = "";
 
+  /** Launches the engine and gets it ready. An engine that doesn't answer is not left running. */
   async start(): Promise<void> {
+    try {
+      await this.launch();
+    } catch (e) {
+      this.kill();
+      throw e;
+    }
+  }
+
+  private kill() {
+    if (this.proc && !this.closed) this.proc.kill();
+  }
+
+  private async launch(): Promise<void> {
     this.proc = new ChildProcess(this.path);
     this.proc.on("receive", (line: string) => {
       this.log.push("< " + line);
@@ -140,7 +195,8 @@ export class UsiEngine {
       failed,
     ]);
     for (const [k, v] of Object.entries(this.setOptions)) {
-      if (this.options.some((o) => o.name === k)) {
+      // The USI protocol lets engines leave USI_Hash and USI_Ponder off their list and still take them.
+      if (this.hasOption(k) || k === "USI_Hash" || k === "USI_Ponder") {
         this.send(`setoption name ${k} value ${v}`);
       }
     }
@@ -167,7 +223,7 @@ export class UsiEngine {
       if (opts.signal?.aborted) throw new Error("search cancelled");
       if (!this.running) throw new Error("engine is not running");
       const multipv = opts.multipv ?? 1;
-      if (this.hasOption("MultiPV")) this.send(`setoption name MultiPV value ${multipv}`);
+      for (const name of ["MultiPV", "USI_MultiPV"]) if (this.hasOption(name)) this.send(`setoption name ${name} value ${multipv}`);
       const lines = new Map<number, SearchLine>();
       this.send(`position ${position}`);
       const go = limit.infinite
@@ -178,11 +234,13 @@ export class UsiEngine {
             ? `go depth ${limit.depth}`
             : `go movetime ${limit.movetimeMs ?? 1000}`;
       this.send(go);
+      this.searching = true;
       opts.onStart?.();
       // A running search that is aborted is stopped; its bestmove still arrives and ends it.
-      const onAbort = () => this.send("stop");
+      const onAbort = () => this.stop();
       opts.signal?.addEventListener("abort", onAbort);
-      const budget = limit.infinite ? 0 : (limit.movetimeMs ?? 0) + 60_000;
+      const untimed = !!(limit.nodes || limit.depth);
+      const budget = limit.infinite ? 0 : untimed ? SILENCE_MS : (limit.movetimeMs ?? 1000) + this.overrunMs;
       const sortedLines = () => [...lines.values()].sort((a, b) => a.multipv - b.multipv);
       const best = await this.waitFor(
         (l) => l.startsWith("bestmove"),
@@ -204,7 +262,25 @@ export class UsiEngine {
           });
           opts.onLines?.(sortedLines());
         },
-      ).finally(() => opts.signal?.removeEventListener("abort", onAbort));
+        {
+          idle: untimed,
+          // Out of time: ask for the answer so far. It must arrive before anything else is
+          // asked, or the next position would be given this one's bestmove.
+          onTimeout: () => {
+            this.send("stop");
+            return this.graceMs;
+          },
+        },
+      )
+        .catch((e) => {
+          // Still silent after "stop": it is hung, and whatever it says later is worthless.
+          this.kill();
+          throw e;
+        })
+        .finally(() => {
+          this.searching = false;
+          opts.signal?.removeEventListener("abort", onAbort);
+        });
       const bestmove = best.split(" ")[1] ?? "resign";
       const sorted = sortedLines();
       if (sorted.length && bestmove !== "resign" && bestmove !== "win" && sorted[0].pv[0] !== bestmove) {
@@ -232,6 +308,7 @@ export class UsiEngine {
       let mateLine: string[] | null = null;
       const timer = setTimeout(() => this.send("stop"), timeMs + 200);
       try {
+        this.searching = true;
         const line = await this.waitFor(
           (l) => l.startsWith("checkmate") || l.startsWith("bestmove"),
           timeMs + 30_000,
@@ -248,7 +325,11 @@ export class UsiEngine {
         if (rest === "timeout" || rest === "") return { status: "timeout" };
         if (rest === "notimplemented") return { status: "notimplemented" };
         return { status: "mate", moves: rest.split(/\s+/) };
+      } catch (e) {
+        this.kill(); // a late answer would go to the next search
+        throw e;
       } finally {
+        this.searching = false;
         clearTimeout(timer);
       }
     };
@@ -258,7 +339,7 @@ export class UsiEngine {
   }
 
   stop(): void {
-    if (this.running) this.send("stop");
+    if (this.running && this.searching) this.send("stop");
   }
 
   async quit(): Promise<void> {
