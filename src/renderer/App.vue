@@ -41,6 +41,8 @@
     <Explorer v-else-if="route.name === 'explorer'" />
     <Board v-else-if="route.name === 'board'" :key="route.params[0] ?? ''" />
     <StudyDrill v-else-if="route.name === 'drill'" :key="route.params[0]" />
+    <Learn v-else-if="route.name === 'learn'" />
+    <Lesson v-else-if="route.name === 'lesson'" :key="route.params[0]" />
     <RecordGame v-else-if="route.name === 'record'" />
     <Player v-else-if="route.name === 'player'" />
     <Repertoire v-else-if="route.name === 'repertoire'" />
@@ -77,6 +79,8 @@ import Stats from "./views/Stats.vue";
 import Explorer from "./views/Explorer.vue";
 import Board from "./views/Board.vue";
 import StudyDrill from "./views/StudyDrill.vue";
+import Learn from "./views/Learn.vue";
+import Lesson from "./views/Lesson.vue";
 import RecordGame from "./views/RecordGame.vue";
 import Player from "./views/Player.vue";
 import Notebooks from "./views/Notebooks.vue";
@@ -115,6 +119,7 @@ const groups: { title: string; items: NavItem[] }[] = [
   {
     title: "Study",
     items: [
+      { name: "learn", glyph: "入", label: "Learn" },
       { name: "board", glyph: "検", label: "Study board", tab: true },
       { name: "notes", glyph: "帖", label: "Notebooks" },
     ],
@@ -125,7 +130,7 @@ const nav = groups
   .map((g) => ({ ...g, items: g.items.filter((n) => !remote || (n.name !== "notes" && n.name !== "settings")) }))
   .filter((g) => g.items.length);
 // Pages without their own entry light up the one they belong to.
-const PARENT: Record<string, string> = { game: "library", record: "library", guess: "library", player: "stats", practice: "puzzles", drill: "board" };
+const PARENT: Record<string, string> = { game: "library", record: "library", guess: "library", player: "stats", practice: "puzzles", drill: "board", lesson: "learn" };
 const active = computed(() => PARENT[route.name] ?? route.name);
 const moreOpen = ref(false);
 

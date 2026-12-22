@@ -187,6 +187,12 @@ CREATE TABLE IF NOT EXISTS study_drill (
   last_review_at INTEGER,
   PRIMARY KEY (study_id, side, sfen_key)
 );
+CREATE TABLE IF NOT EXISTS lesson_progress (
+  lesson TEXT PRIMARY KEY,
+  step INTEGER NOT NULL DEFAULT 0,
+  done_at INTEGER,
+  updated_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

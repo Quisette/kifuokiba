@@ -30,6 +30,9 @@ export function qs(params: Record<string, unknown>): string {
 
 // ---------------------------------------------------------------- types
 
+/** How far a lesson of the course has been taken. */
+export type LessonProgress = { lesson: string; step: number; done_at: number | null; updated_at: number };
+
 export type GameListItem = {
   id: number;
   black: string;

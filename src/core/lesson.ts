@@ -1,0 +1,159 @@
+// Lessons: what a lesson is made of, and how an answer on the board is judged.
+// The content itself is in core/lessons/, one file per chapter, as plain data.
+import { Move, PieceType, Position, Square } from "tsshogi";
+import { moveText } from "./notation.js";
+
+/** What a move must do to be right. Everything but `moves` is worked out on the board, so every move that does it counts. */
+export type Goal =
+  | { type: "moves"; usis: string[] }
+  | { type: "mate" }
+  | { type: "check" }
+  | { type: "capture"; square: string }
+  | { type: "promote" }
+  | { type: "drop" }
+  | { type: "any" };
+
+/** Something to read, with a position to look at. */
+export type TextStep = {
+  kind: "text";
+  text: string;
+  sfen: string;
+  /** Moves drawn on the board; they must be legal there. */
+  arrows?: string[];
+  /** The side to move is mated here (checked by the tests). */
+  mated?: true;
+};
+
+/** One move of the learner's, then the opponent's scripted reply. */
+export type Turn = {
+  /** Asked in place of the step's prompt from the second turn on. */
+  prompt?: string;
+  goal: Goal;
+  hint: string;
+  /** What to say about particular wrong moves, by USI. */
+  wrong?: Record<string, string>;
+  /** The opponent's answer; the last turn has none. */
+  reply?: string;
+  /** Squares the moved piece must attack afterwards, for the tests: a fork that forks. */
+  attacks?: string[];
+  /** The capture can't be answered by a recapture (checked by the tests). */
+  free?: true;
+  /** The first accepted move as kifu write it, when the text quotes it. */
+  notation?: string;
+};
+
+export type PlayStep = {
+  kind: "play";
+  sfen: string;
+  prompt: string;
+  turns: Turn[];
+  /** Said once the last move is right. */
+  done: string;
+  /** The first move is the only one that forces mate in this many moves (proved by the tests). */
+  matesIn?: 3;
+};
+
+export type IllegalReason = "nifu" | "dead" | "uchifuzume" | "self-check";
+export type Choice = {
+  /** Shown on the button; a move without one is shown in Japanese notation. */
+  text?: string;
+  usi?: string;
+  right?: true;
+  why: string;
+  /** The move is against the rules, and why. Any other move must be legal. */
+  illegal?: IllegalReason;
+};
+export type ChooseStep = {
+  kind: "choose";
+  sfen: string;
+  prompt: string;
+  choices: Choice[];
+  /** How many pieces of each side can go to a square, as the text says; checked by the tests. */
+  counts?: { square: string; black: number; white: number };
+};
+
+export type Step = TextStep | PlayStep | ChooseStep;
+
+export type Link = { label: string; href: string };
+export type Lesson = {
+  /** Kept in the progress table: never change or reuse one. */
+  id: string;
+  title: string;
+  jp: string;
+  summary: string;
+  steps: Step[];
+  /** Where in the app to go on with this. */
+  related?: Link[];
+  /** Pages elsewhere. */
+  reading?: Link[];
+};
+export type Chapter = { title: string; jp: string; lessons: Lesson[] };
+
+export function legalMoves(pos: Position): Move[] {
+  const from: (Square | PieceType)[] = Square.all.filter((s) => pos.board.at(s)?.color === pos.color);
+  pos.hand(pos.color).forEach((type, n) => n && from.push(type));
+  const out: Move[] = [];
+  for (const f of from) {
+    for (const to of Square.all) {
+      const m = pos.createMove(f, to);
+      if (!m) continue;
+      if (pos.isValidMove(m)) out.push(m);
+      if (f instanceof Square) {
+        const p = m.withPromote();
+        if (pos.isValidMove(p)) out.push(p);
+      }
+    }
+  }
+  return out;
+}
+
+/** The position after a legal move, or null. */
+export function afterMove(sfen: string, usi: string): Position | null {
+  const pos = Position.newBySFEN(sfen);
+  const m = pos?.createMoveByUSI(usi);
+  return pos && m && pos.doMove(m) ? pos : null;
+}
+
+export function meets(sfen: string, usi: string, goal: Goal): boolean {
+  const pos = Position.newBySFEN(sfen);
+  const move = pos?.createMoveByUSI(usi);
+  if (!pos || !move || !pos.isValidMove(move)) return false;
+  switch (goal.type) {
+    case "any":
+      return true;
+    case "moves":
+      return goal.usis.includes(usi);
+    case "drop":
+      return !(move.from instanceof Square);
+    case "promote":
+      return move.promote;
+    case "capture":
+      return !!move.capturedPieceType && move.to.usi === goal.square;
+    case "check":
+    case "mate":
+      pos.doMove(move);
+      return pos.checked && (goal.type === "check" || !legalMoves(pos).length);
+  }
+}
+
+/** Every legal move that meets the goal, the author's own first. */
+export function answers(sfen: string, goal: Goal): string[] {
+  if (goal.type === "moves") return goal.usis.filter((u) => meets(sfen, u, goal));
+  const pos = Position.newBySFEN(sfen);
+  return pos ? legalMoves(pos).map((m) => m.usi).filter((u) => meets(sfen, u, goal)) : [];
+}
+
+/** Why a legal move doesn't do what was asked, from the board alone. */
+export function missText(sfen: string, usi: string, goal: Goal): string {
+  if (goal.type === "mate") {
+    const pos = afterMove(sfen, usi);
+    if (!pos?.checked) return "That isn't check, so it can't be mate.";
+    const out = legalMoves(pos)[0];
+    return out ? `Check, but not mate: the answer is ${moveText(pos.sfen, out.usi)}.` : "";
+  }
+  if (goal.type === "check") return "The king isn't attacked after that move.";
+  if (goal.type === "promote") return "A legal move, but nothing promoted.";
+  if (goal.type === "drop") return "That moves a piece on the board. Use one from your hand, on the stand beside it.";
+  if (goal.type === "capture") return "A legal move, but it doesn't take the piece.";
+  return "A legal move, but not the one this is about.";
+}

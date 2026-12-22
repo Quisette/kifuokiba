@@ -22,6 +22,7 @@ it("lets only reviewing and practice writes through from the network", () => {
   expect(lanAllowed("GET", "/")).toBe(true);
   expect(lanAllowed("POST", "/api/cards/3/rate")).toBe(true);
   expect(lanAllowed("POST", "/api/games/3/guess")).toBe(true);
+  expect(lanAllowed("PUT", "/api/lessons/head-gold")).toBe(true);
   expect(lanAllowed("PUT", "/api/settings")).toBe(false);
   expect(lanAllowed("POST", "/api/engine/test")).toBe(false);
   expect(lanAllowed("POST", "/api/restore")).toBe(false);

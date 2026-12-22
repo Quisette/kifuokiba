@@ -7,14 +7,15 @@ import { Db } from "./db.js";
 import { Library } from "./library.js";
 import { importRecordFromText } from "../core/recordFile.js";
 import { hasVariations, recordToTree } from "../core/movetree.js";
+import { LessonProgress, mergeProgress } from "./lessons.js";
 import { mergeVariations } from "./records.js";
 
-export type RestoreResult = { games: number; added: number; cards: number; reviews: number; pages: number; studies: number };
+export type RestoreResult = { games: number; added: number; cards: number; reviews: number; pages: number; studies: number; lessons: number };
 
 export function mergeBackup(lib: Library, backupPath: string): RestoreResult {
   const src = new Db(backupPath);
   const db = lib.db;
-  const result: RestoreResult = { games: 0, added: 0, cards: 0, reviews: 0, pages: 0, studies: 0 };
+  const result: RestoreResult = { games: 0, added: 0, cards: 0, reviews: 0, pages: 0, studies: 0, lessons: 0 };
   try {
     const tables = new Set(src.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name));
     if (!tables.has("games") || !tables.has("plies")) throw new Error("This file is not a Kifu Study library.");
@@ -160,6 +161,13 @@ export function mergeBackup(lib: Library, backupPath: string): RestoreResult {
             }
           }
         }
+      });
+    }
+
+    // Lessons: whichever library got further.
+    if (tables.has("lesson_progress")) {
+      db.tx(() => {
+        for (const l of src.all<LessonProgress>("SELECT * FROM lesson_progress")) if (mergeProgress(db, l)) result.lessons++;
       });
     }
 

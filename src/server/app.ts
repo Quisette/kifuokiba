@@ -13,6 +13,7 @@ import { computeStats, playerProfile, similarGames } from "./stats.js";
 import { Pages } from "./pages.js";
 import { Studies, StudyInput } from "./studies.js";
 import { Drill, DrillSide } from "./drill.js";
+import { Lessons } from "./lessons.js";
 import { reviewNote } from "./review-note.js";
 import { weeklyNote } from "./weekly.js";
 import { prepNote } from "./prep.js";
@@ -120,6 +121,7 @@ export function createApp(opts: AppOptions) {
   const pages = new Pages(db);
   const studies = new Studies(db);
   const drill = new Drill(db, studies);
+  const lessons = new Lessons(db);
   const backups = new AutoBackup(db, opts.dbPath, () => lib.settings.autoBackupKeep);
   if (opts.autoBackup !== false) backups.start();
   const sseClients = new Set<http.ServerResponse>();
@@ -615,6 +617,15 @@ export function createApp(opts: AppOptions) {
     return drill.answer(id(p), drillSide(b.side), String(b.sfen ?? ""), String(b.usi ?? "")) ?? Promise.reject(new HttpError(404, "no such position in this study"));
   });
   route("GET", "/api/drill/due", () => drill.due());
+  route("GET", "/api/lessons", () => lessons.list());
+  route("PUT", "/api/lessons/:id", (_r, _u, p, body) => {
+    const b = (body ?? {}) as { step?: number; done?: boolean };
+    try {
+      return lessons.reach(p[0], Number(b.step), b.done === true) ?? Promise.reject(new HttpError(404, "lesson not found"));
+    } catch (e) {
+      throw new HttpError(400, e instanceof Error ? e.message : String(e));
+    }
+  });
   route("GET", "/api/pages", () => pages.list());
   route("GET", "/api/pages/:id", (_r, _u, p) => pages.get(id(p)) ?? Promise.reject(new HttpError(404, "page not found")));
   route("POST", "/api/pages", (_r, _u, _p, body) => pages.create(body as { title: string; notebook?: string; body?: string }));

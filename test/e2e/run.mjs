@@ -462,6 +462,66 @@ try {
   check(true, "a missed position is asked again before the session ends");
   await api("DELETE", `/api/studies/${drillStudy.id}`);
 
+  // Learn: a wrong answer with its reason, a hint, the right move, a scripted reply, and the place kept after a reload.
+  await page.goto(base + "/#/learn");
+  await page.waitForSelector(".chapter li a");
+  const lessonCount = (await page.$$(".chapter li a")).length;
+  check(lessonCount >= 25 && (await page.textContent(".page-head")).includes("Start with the first lesson"), `the course lists its ${lessonCount} lessons`);
+  await page.click(".page-head .btn.primary");
+  await page.waitForFunction(() => location.hash === "#/lesson/board");
+  await page.waitForSelector(".steps");
+  await page.click("button:has-text('Next')");
+  await page.click("button:has-text('Next')");
+  await page.click(".choice:has-text('1五')");
+  await page.waitForSelector(".verdict.bad");
+  await page.click(".choice:has-text('5一')");
+  await page.waitForSelector(".verdict.good");
+  await page.click("button:has-text('Next')");
+  await page.waitForTimeout(300);
+  await clickSquare(3, 7);
+  await clickSquare(3, 6);
+  await page.waitForSelector(".verdict.bad");
+  check((await page.textContent(".feedback")).includes("Files count from the right"), "a wrong move in a lesson says why");
+  await shot("06i-lesson-wrong");
+  await page.reload();
+  await page.waitForSelector(".steps button.on");
+  check((await page.textContent(".steps button.on")) === "4", "a lesson resumes at the step it was left on");
+  await page.click("button:has-text('Hint')");
+  check(await page.isVisible(".hint"), "a lesson gives a hint");
+  await clickSquare(7, 7);
+  await clickSquare(7, 6);
+  await page.waitForSelector(".verdict.good");
+  await page.click("button:has-text('Finish')");
+  await page.waitForSelector("a:has-text('Next: Pawn, lance and knight')");
+  for (let i = 0; i < 20 && !(await api("GET", "/api/lessons"))[0]?.done_at; i++) await new Promise((r) => setTimeout(r, 100));
+  check((await api("GET", "/api/lessons")).some((l) => l.lesson === "board" && l.done_at), "finishing a lesson is saved on the server");
+  // A mate in three: my move, the scripted reply, and the mate; then a promotion.
+  await api("PUT", "/api/lessons/mate-in-three", { step: 1 });
+  await page.goto(base + "/#/lesson/mate-in-three");
+  await page.waitForSelector(".steps button.on");
+  check((await page.textContent(".steps button.on")) === "2", "a lesson opens at the furthest step reached");
+  await page.click("button:has-text('Hint')");
+  await page.click("button:has-text('Show the move')");
+  await page.waitForFunction(() => document.querySelector(".feedback")?.textContent?.includes("The answer: ☖２一玉"));
+  await page.click("button:has-text('Hint')");
+  await page.click("button:has-text('Show the move')");
+  await page.waitForSelector("button:has-text('Next')");
+  check((await page.textContent(".feedback")).includes("back rank"), "a lesson plays through a mate in three with the opponent's reply");
+  await shot("06j-lesson-mate");
+  await page.goto(base + "/#/learn");
+  await page.waitForSelector(".chapter .res.win");
+  check((await page.textContent(".page-head")).includes("Go on: Mate in three") && (await page.textContent(".sub")).startsWith("1 of"), "the course shows what's done and where to go on");
+  await shot("06k-learn");
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [hash, ready, name] of [["/#/learn", ".chapter li a", "09c-phone-learn"], ["/#/lesson/mate-in-three", ".steps", "09d-phone-lesson"]]) {
+    await page.goto(base + hash);
+    await page.waitForSelector(ready);
+    await page.waitForTimeout(400);
+    check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), `${hash} has no horizontal scroll at phone width`);
+    await shot(name);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
   // Guess the moves of the game just recorded: ☗7六歩 is what was played.
   await page.goto(base + `/#/guess?game=${recordedId}&side=black`);
   await page.waitForSelector(".board.operation", { state: "attached" });
@@ -699,6 +759,8 @@ try {
     ["/#/board", ".moves li", "10-light-board"],
     ["/#/library", "table.grid tbody tr", "10-light-library"],
     ["/#/settings", "form", "10-light-settings"],
+    ["/#/learn", ".chapter li a", "10-light-learn"],
+    ["/#/lesson/mate-in-three", ".steps", "10-light-lesson"],
   ]) {
     await page.goto(base + hash);
     await page.waitForSelector(ready);

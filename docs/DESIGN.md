@@ -43,6 +43,7 @@ Non-goals: playing online, being a full kifu editor like ShogiHome or KifuForWin
 | `tags`, `collections` | game tags and saved library filters |
 | `pages` | notebook pages (Markdown with `:::shogi-view` and `:kifu[]` directives) |
 | `tsume` | imported mate problems and how each attempt went |
+| `lesson_progress` | how far each lesson of the course has been taken |
 | `settings` | JSON values by key (`settings.ts` has the defaults) |
 
 New columns are added in `Db`'s constructor with `ensureColumn`, so old library files upgrade in place. Restore (`restore.ts`) merges by game hash and never deletes, so every new table needs a merge rule there and a round-trip test in `test/restore.test.ts`.
@@ -268,6 +269,21 @@ The first design was a dark brown and gold theme with a row of eight tabs. It hi
 - **Game view.** The eval graph sits directly under the board and the whole view fits one screen. The side column has three tabs (Engine, This game, Notes). One main action stays visible and the rest are in a menu.
 - **Page heads** come from `components/PageHead.vue`, so every page has the same title, subtitle and action placement.
 - `tools/demo.ts` builds a 40-game demo library for judging designs with realistic amounts of data. Its evals are made up.
+
+### Learn: a course from the rules up (入門)
+
+The rest of the app starts from games you have played. This is for the time before that: a course that takes someone who has never seen the board to their first games.
+
+- **Content is data.** `core/lessons/` has one file per chapter: plain objects typed by `core/lesson.ts`, with no code in them. A lesson is a list of steps of three kinds:
+  - *text*: a paragraph or two, a position, and moves drawn on it
+  - *play*: play a move that meets a goal. The goals are mate, check, capture a square, promote, drop, or one of a list of moves. All but the list are worked out on the board, so every move that does the job is right, not just the one the author had in mind. A step can have several turns, with scripted replies from the opponent
+  - *choose*: pick an answer. A choice can be a move, including an illegal one, which the board itself wouldn't let you play
+- **Feedback.** A wrong move stays on the board with the reason: the author's words for a likely mistake, otherwise what the board shows ("Check, but not mate: the answer is △同玉"). Then try again, take a hint, or be shown the move. Nothing is scored; a lesson is done when its last step is.
+- **Progress.** Table `lesson_progress (lesson, step, done_at, updated_at)`. `step` is the furthest step reached and only goes up, so a lesson resumes there and restore merges by taking the higher one. `GET /api/lessons` and `PUT /api/lessons/:id`. Phones may write it, as they may answer drills. Lesson ids are stored, so they never change.
+- **UI.** `#/learn` lists the chapters with what's done and one button to go on. `#/lesson/<id>` has the board on the left and the step on the right, like the study drill; on a phone the step comes first. The end of a lesson links to where in the app to go on (tsume, the study board, importing games) and to further reading.
+- **Order.** Pieces, then rules, then mates, then tesuji, then castles, then openings and notation. Mates come before openings because a beginner who can finish wins games however they start.
+- **Own words, own positions.** Lessons link to other sites for more, but no text, diagram or problem is taken from them unless its licence allows it.
+- **Tests prove the content.** For every lesson: positions pass `core/setup.ts`, accepted moves are legal, replies are legal, "mated" positions are mated, mate goals have an answer, three-move mates have exactly one first move that forces mate against every defence, moves called illegal are illegal for the reason given and the others are legal, forks attack what they claim to, and quoted notation matches the move. A claim the board can't prove is left out or worded as advice.
 
 ### Tech debt
 

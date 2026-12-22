@@ -12,6 +12,10 @@
       <span>No engine yet. Point Settings at a USI engine (YaneuraOu + 水匠, etc.) to analyse games and make mistake cards.</span>
       <a href="#/settings" class="btn small">Set engine</a>
     </div>
+    <div v-if="loaded && !games" class="setup">
+      <span>New to shogi? There is a course that starts with how the pieces move.</span>
+      <a href="#/learn" class="btn small">Learn</a>
+    </div>
 
     <ImportPanel v-if="loaded && !games" @imported="load" />
     <template v-else-if="loaded">

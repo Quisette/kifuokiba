@@ -7,6 +7,7 @@ Everything stays on your machine, in one SQLite file.
 ## What it does
 
 - **Today.** Opens on a position to solve: your next due card on a live board, and playing a move answers it. Beside it are the day's to-do list (due cards, losses not looked back at, mates you missed, weak opening positions), your last twenty results as ○ and ●, and what stands out in your stats. Below are recent games with their eval curves.
+- **Learn (入門).** A course for people new to shogi, in chapters: how the pieces move, the rules, basic mates, tactics, castles and first openings, and how to read a game record. Each lesson alternates a few lines of text with something to do on the board. A wrong move gets the reason, there are hints, and every move that does the job counts. Your place in each lesson is kept, and it is part of the backup.
 - **Library.** Import KIF, KIFU, KI2, CSA, JKF, SFEN or USI by drag-drop, file picker or paste; Ctrl/⌘+V on any page imports a copied kifu and opens it. Several games pasted at once, or in one file (KIF/KI2 one after another, CSA separated by `/`, one SFEN/USI per line), are imported one by one. Shift_JIS and UTF-8 are detected automatically, and duplicates are skipped.
   - **Lishogi:** set your username in Settings and press "Fetch from Lishogi". Later fetches only ask for new games.
   - **Watched folders:** kifu saved by ShogiGUI, Kifu for Windows or a Wars downloader into a watched folder are imported while the app runs.
@@ -77,7 +78,7 @@ Settings → Appearance switches between a light and a dark theme, or follows th
 
 Settings can download a backup and restore one. Restoring merges the backup into the current library: games, analysis, cards with their review history, tags, notes and notebook pages are added and nothing is deleted, so it also works for combining two computers' libraries.
 
-**Phone access** (Settings, off by default) lets a phone on the same Wi-Fi review cards, solve mate puzzles and guess moves: scan the QR code once and the phone keeps a cookie. It needs the token in that link, and from the network only reading and the writes that reviewing needs are allowed, so a phone can't change settings (the engine path is run as a program), import, restore or delete. "New link" locks out every phone let in before. On the phone, "Add to Home Screen" makes it open like an app, straight to the review page. The OS may ask once whether the app may accept network connections.
+**Phone access** (Settings, off by default) lets a phone on the same Wi-Fi review cards, take lessons, solve mate puzzles and guess moves: scan the QR code once and the phone keeps a cookie. It needs the token in that link, and from the network only reading and the writes that reviewing needs are allowed, so a phone can't change settings (the engine path is run as a program), import, restore or delete. "New link" locks out every phone let in before. On the phone, "Add to Home Screen" makes it open like an app, straight to the review page. The OS may ask once whether the app may accept network connections.
 
 The library is also backed up once a day to a `backups` folder next to it; the newest 7 are kept (change or turn off in Settings).
 
@@ -121,6 +122,7 @@ The mock engine only counts material and looks one capture ahead. It proves the 
 ## Layout
 
 ```
+src/core/lessons/  the course: chapters of lessons as plain data, every position and answer proved by test/lessons.test.ts
 src/core/       record import/export, notation, move trees, summaries, grading, SM-2/FSRS, classifier (shared, no I/O)
 src/server/     SQLite store, library, analysis queue, USI engine client, cards, stats, HTTP API
 src/electron/   Electron shell: starts the server and opens a window
