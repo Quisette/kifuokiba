@@ -194,9 +194,9 @@ export function computeStats(lib: Library, filter: GameFilter = {}) {
 
   const kindProfile = moveKindProfile(lib, sideById, firstBlack);
   // Of my 悪手 and worse, those that ignored a threat the best reply then carries out.
-  const threats = { mistakes: 0, missed: 0 };
-  for (const r of lib.db.all<{ game_id: number; ply: number; threat_usi: string; best_usi: string }>(
-    "SELECT game_id, ply, threat_usi, best_usi FROM plies WHERE ply > 0 AND level >= 3",
+  const threats = { mistakes: 0, missed: 0, tsumero: 0 };
+  for (const r of lib.db.all<{ game_id: number; ply: number; threat_usi: string; best_usi: string; tsumero: string }>(
+    "SELECT game_id, ply, threat_usi, best_usi, tsumero FROM plies WHERE ply > 0 AND level >= 3",
   )) {
     const g = sideById.get(r.game_id);
     if (!g) continue;
@@ -204,6 +204,7 @@ export function computeStats(lib: Library, filter: GameFilter = {}) {
     if ((g.mySide === "black") !== moverBlack) continue;
     threats.mistakes++;
     if (r.threat_usi && r.threat_usi === r.best_usi) threats.missed++;
+    if (r.tsumero) threats.tsumero++;
   }
 
   const analysed = mine.filter((g) => g.myAccuracy !== null).sort((a, b) => (a.date < b.date ? -1 : 1));

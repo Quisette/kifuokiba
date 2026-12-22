@@ -6,9 +6,11 @@ import { Position } from "tsshogi";
 import { Library } from "./library.js";
 import { UsiEngine, optionsKey, SearchLimit, SearchLine, SearchResult } from "./engine/usi.js";
 import { EngineSettings } from "./settings.js";
-import { passedPosition } from "../core/threat.js";
+import { endsInMate, passedPosition } from "../core/threat.js";
 
 /** Crashes one game may cause before it is skipped, and skipped games in a row before giving up. */
+/** Time for one mate search when looking for an overlooked 詰めろ. */
+const MATE_SEARCH_MS = 1000;
 const TRIES_PER_GAME = 3;
 const MAX_FAILED_GAMES = 3;
 
@@ -296,6 +298,7 @@ export class AnalysisQueue extends EventEmitter {
       }
     }
     await this.findThreats(id, engine, limit, lk);
+    if (!this.stopRequested) await this.findTsumero(id, engine, limit);
     if (this.stopRequested) {
       this.lib.db.run("UPDATE games SET analysis_status = 'none' WHERE id = ? AND analysis_status = 'queued'", id);
       return;
@@ -331,6 +334,51 @@ export class AnalysisQueue extends EventEmitter {
       }
       this.lib.db.run("UPDATE plies SET threat_usi = ? WHERE game_id = ? AND ply = ?", threat, id, r.ply);
     }
+  }
+
+  /**
+   * Mistakes that overlooked 詰めろ: the opponent would have mated had the mover
+   * passed, and after the move played still can. Positions the mover had already
+   * lost to a mate don't count. Without a proven mate on both sides, nothing is stored.
+   */
+  private async findTsumero(id: number, engine: UsiEngine, limit: SearchLimit) {
+    this.lib.db.run("UPDATE plies SET tsumero = '' WHERE game_id = ? AND tsumero != ''", id);
+    const rows = this.lib.db.all<{ ply: number; sfen: string; prev_sfen: string; prev_mate: number | null }>(
+      `SELECT p.ply, p.sfen, q.sfen prev_sfen, q.mate prev_mate FROM plies p JOIN plies q ON q.game_id = p.game_id AND q.ply = p.ply - 1
+       WHERE p.game_id = ? AND p.ply > 0 AND p.level >= 2 ORDER BY p.ply`,
+      id,
+    );
+    for (const r of rows) {
+      const passed = passedPosition(r.prev_sfen);
+      const lostAlready = r.prev_mate !== null && r.prev_mate < 0 === (sideToMove(r.prev_sfen) === "black");
+      if (!passed || lostAlready) continue;
+      try {
+        // The position after the move first: it is the one that usually has no mate.
+        if (!(await this.provenMate(engine, r.sfen, limit)) || this.stopRequested) continue;
+        const line = await this.provenMate(engine, passed, limit);
+        if (line && !this.stopRequested) this.lib.db.run("UPDATE plies SET tsumero = ? WHERE game_id = ? AND ply = ?", line.join(" "), id, r.ply);
+      } catch {
+        // An engine that can't cope with "go mate" must not cost the game its analysis.
+        this.noMateSearch.add(engine.path);
+        return;
+      }
+      if (this.stopRequested) return;
+    }
+  }
+  /** Engines that hung or died on "go mate". */
+  private noMateSearch = new Set<string>();
+
+  /** A mate for the side to move that holds up when replayed, or null. */
+  private async provenMate(engine: UsiEngine, sfen: string, limit: SearchLimit): Promise<string[] | null> {
+    if (!this.noMateSearch.has(engine.path)) {
+      const r = await engine.mate(`sfen ${sfen}`, MATE_SEARCH_MS);
+      if (r.status === "mate") return endsInMate(sfen, r.moves) ? r.moves : null;
+      if (r.status !== "notimplemented") return null;
+      this.noMateSearch.add(engine.path);
+    }
+    // No mate solver: an ordinary search may still announce a mate.
+    const best = (await engine.search(`sfen ${sfen}`, limit)).lines[0];
+    return best?.scoreMate !== undefined && best.scoreMate > 0 && endsInMate(sfen, best.pv) ? best.pv : null;
   }
 
   async shutdown() {

@@ -202,6 +202,8 @@ export class Db {
     this.ensureColumn("games", "auto_tagged", "TEXT");
     // For flagged moves: the threat (null-move best reply) in the position before the move.
     this.ensureColumn("plies", "threat_usi", "TEXT NOT NULL DEFAULT ''");
+    // For a mistake that overlooked 詰めろ: the mate the opponent threatened (a USI line in the passed position).
+    this.ensureColumn("plies", "tsumero", "TEXT NOT NULL DEFAULT ''");
   }
 
   private ensureColumn(table: string, column: string, decl: string) {

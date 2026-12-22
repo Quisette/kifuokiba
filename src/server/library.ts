@@ -85,7 +85,7 @@ const LIST_COLUMNS = `id, black, white, date, event, time_control, source, resul
 /** Moves from 疑問手 up get an explanation. */
 const WHY_LEVEL = 2;
 
-type EvaluatedPly = { sfen: string; usi: string; pv: string; mate: number | null };
+type EvaluatedPly = { sfen: string; usi: string; pv: string; mate: number | null; tsumero: string };
 /** Why the move between two evaluated positions was a mistake, from the engine lines stored with them. */
 export function whyFacts(before: EvaluatedPly, after: EvaluatedPly): WhyFact[] {
   const sign = before.sfen.split(" ")[1] === "b" ? 1 : -1;
@@ -98,6 +98,7 @@ export function whyFacts(before: EvaluatedPly, after: EvaluatedPly): WhyFact[] {
     replyPv: after.pv,
     mateMissed: mateFor(after, 1) ? null : mateFor(before, 1),
     mateAllowed: mateFor(before, -1) ? null : mateFor(after, -1),
+    tsumero: after.tsumero,
   });
 }
 
@@ -384,7 +385,7 @@ export class Library {
     const plies = this.db.all<{
       ply: number; usi: string; text: string; sfen: string; comment: string; elapsed_ms: number;
       score: number | null; mate: number | null; best_usi: string; pv: string; eval_source: string;
-      loss: number | null; level: number; missed: "" | "mate" | "win"; user_mark: string; threat_usi: string;
+      loss: number | null; level: number; missed: "" | "mate" | "win"; user_mark: string; threat_usi: string; tsumero: string;
     }>("SELECT * FROM plies WHERE game_id = ? ORDER BY ply", id);
     // The threat is a move in the position before this ply's move, with the mover passing.
     const threatText = (ply: number, usi: string) => {
@@ -426,6 +427,7 @@ export class Library {
         cardId: cards.find((c) => c.ply === p.ply)?.id ?? null,
         threatText: threatText(p.ply, p.threat_usi),
         why: p.level >= WHY_LEVEL && p.ply > 0 ? whyFacts(plies[p.ply - 1], p) : [],
+        tsumeroText: threatText(p.ply, p.level >= WHY_LEVEL ? p.tsumero.split(" ")[0] : ""),
         // The move ignored the threat: the opponent's best reply is exactly it.
         missedThreat: !!p.threat_usi && p.threat_usi === p.best_usi,
       })),

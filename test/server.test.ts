@@ -849,6 +849,46 @@ describe("threats", () => {
   });
 });
 
+describe("overlooked 詰めろ", () => {
+  const play = async (sfen: string, moves: string, date: string) => {
+    const { Record: Rec, RecordMetadataKey, exportKIF } = await import("tsshogi");
+    const rec = Rec.newByUSI(`position sfen ${sfen} moves ${moves}`) as InstanceType<typeof Rec>;
+    rec.metadata.setStandardMetadata(RecordMetadataKey.BLACK_NAME, "me");
+    rec.metadata.setStandardMetadata(RecordMetadataKey.WHITE_NAME, "tsumero");
+    rec.metadata.setStandardMetadata(RecordMetadataKey.START_DATETIME, date);
+    const id = (await api("POST", "/api/import", { text: exportKIF(rec) })).results[0].id;
+    await api("POST", "/api/analysis", { ids: [id] });
+    await waitIdle();
+    const g = await api("GET", `/api/games/${id}`);
+    return { id, p1: g.plies[1] };
+  };
+
+  it("marks a mistake that left a threatened mate standing", async () => {
+    // △5八金打 is threatened. ☗9六歩 also leaves the rook on 2六 to the bishop on 5三, which makes it a mistake.
+    const { id, p1 } = await play("k8/9/4b4/9/9/7R1/P3p4/9/4K4 b g 1", "9g9f 5c2f", "2026/10/03");
+    expect(p1.level).toBeGreaterThanOrEqual(2);
+    expect(p1.tsumero).toBe("G*5h");
+    expect(p1.tsumeroText).toContain("５八金");
+    expect(p1.why[0]).toMatchObject({ kind: "tsumero" });
+    expect(p1.why[0].text).toContain("mate in 1 with ☖５八金");
+    const card = (await api("GET", "/api/cards?opponent=tsumero"))[0];
+    expect((await api("GET", `/api/cards/${card.id}/why`))[0].kind).toBe("tsumero");
+    expect((await api("GET", "/api/stats")).threats.tsumero).toBeGreaterThanOrEqual(1);
+    await api("DELETE", `/api/games/${id}`);
+  });
+
+  it("says nothing when the mistake did stop the mate, or there was none", async () => {
+    // ☗4九玉 loses the rook all the same, but steps out of the mate.
+    const out = await play("k8/9/4b4/9/9/7R1/P3p4/9/4K4 b g 1", "5i4i 5c2f", "2026/10/04");
+    expect(out.p1.level).toBeGreaterThanOrEqual(2);
+    expect(out.p1.tsumero).toBe("");
+    const none = await play("k8/9/4b4/9/9/7R1/P8/9/4K4 b g 1", "9g9f 5c2f", "2026/10/05");
+    expect(none.p1.level).toBeGreaterThanOrEqual(2);
+    expect(none.p1.tsumeroText).toBe("");
+    for (const g of [out, none]) await api("DELETE", `/api/games/${g.id}`);
+  });
+});
+
 describe("missed threats", () => {
   it("marks a mistake that ignored the opponent's threat", async () => {
     // The ☖ bishop on 6四 eyes the bare ☗ rook on 2八; ☗9六歩 ignores it and △2八角成 takes it.

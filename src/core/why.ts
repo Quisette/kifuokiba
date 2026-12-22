@@ -3,7 +3,9 @@
 // nothing is said.
 import { Color, Move, Piece, PieceType, Position, Square, formatMove, pieceTypeToStringForMove } from "tsshogi";
 
-export type WhyKind = "mate" | "missed-mate" | "hanging" | "unguarded" | "fork" | "material" | "best-check" | "best-fork" | "best-takes";
+import { passedPosition } from "./threat.js";
+
+export type WhyKind = "tsumero" | "mate" | "missed-mate" | "hanging" | "unguarded" | "fork" | "material" | "best-check" | "best-fork" | "best-takes";
 export type WhyFact = { kind: WhyKind; text: string };
 
 const VALUE: { [type in PieceType]: number } = {
@@ -109,6 +111,8 @@ export type WhyInput = {
   /** Forced mates, in moves, for the side that has them; null when there is none. */
   mateMissed?: number | null;
   mateAllowed?: number | null;
+  /** The mate the opponent threatened (詰めろ) and the move didn't stop: a line in the position with the mover passing. */
+  tsumero?: string;
 };
 
 /** At most three facts, the most telling first. Empty when nothing can be said for sure. */
@@ -124,6 +128,11 @@ export function explainMistake(w: WhyInput): WhyFact[] {
   const text = (s: Step) => formatMove(s.before, s.move);
 
   if (w.mateMissed && best.length) out.push({ kind: "missed-mate", text: `${mark(me)} had a mate in ${w.mateMissed}, starting with ${text(best[0])}.` });
+  const passed = w.tsumero ? passedPosition(w.sfen) : null;
+  const threat = passed ? replay(passed, w.tsumero!.split(" ")) : [];
+  if (threat.length) {
+    out.push({ kind: "tsumero", text: `${mark(me)} was under 詰めろ and this didn't stop it: ${mark(you)} threatened mate in ${threat.length} with ${text(threat[0])}.` });
+  }
   if (w.mateAllowed) out.push({ kind: "mate", text: `It lets ${mark(you)} mate in ${w.mateAllowed}${reply ? `, starting with ${text(reply)}` : ""}.` });
 
   if (!w.mateAllowed && reply) {

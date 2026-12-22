@@ -94,7 +94,7 @@ Ordered by value for the daily study loop. ✅ marks items that are built.
 - *Material*: what the line wins and loses, up to 9 moves, never stopping in mid-exchange, and only if the best line comes out at least 2 pawns better.
 - *Mates* allowed and missed come from the engine's mate scores and are listed first.
 - Computed when shown, not stored, so better evals give better reasons. Not yet run against a real engine.
-- Next: 詰めろ missed. It needs a real mate search after a pass and is claimed only when proven; a mate-in-1 check alone misses most of them.
+- *詰めろ overlooked* (`findTsumero` in `server/analysis.ts`): for each 疑問手 or worse, a 1 s mate search after the move and one in the position with the mover passing. Both must give a mate that `endsInMate` can replay, and the mover must not have been in a forced mate already. Engines without `go mate` fall back on mate scores; a timeout means nothing is said. Stored in `plies.tsumero`.
 - Not to be added as they stand: 素抜き (a plain skewer test fires far too often), castle strength, plans.
 
 ### Data from elsewhere

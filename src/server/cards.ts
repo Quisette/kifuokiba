@@ -198,7 +198,7 @@ export class Cards {
   why(id: number): WhyFact[] | undefined {
     const c = this.lib.db.get<CardRow>("SELECT * FROM cards WHERE id = ?", id);
     if (!c) return undefined;
-    const at = (ply: number) => this.lib.db.get<{ sfen: string; usi: string; pv: string; mate: number | null }>("SELECT sfen, usi, pv, mate FROM plies WHERE game_id = ? AND ply = ?", c.game_id, ply);
+    const at = (ply: number) => this.lib.db.get<{ sfen: string; usi: string; pv: string; mate: number | null; tsumero: string }>("SELECT sfen, usi, pv, mate, tsumero FROM plies WHERE game_id = ? AND ply = ?", c.game_id, ply);
     const before = at(c.ply - 1);
     const after = at(c.ply);
     // A card can be about another move than the game's (from Guess the move).

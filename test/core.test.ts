@@ -344,6 +344,19 @@ describe("move tree comments", () => {
   });
 });
 
+describe("checking an engine's mate", () => {
+  it("accepts only a legal line of checks that ends in mate", async () => {
+    const { endsInMate } = await import("../src/core/threat.js");
+    const sfen = "4k4/9/9/9/9/9/4p4/9/4K4 w g 1";
+    expect(endsInMate(sfen, ["G*5h"])).toBe(true);
+    expect(endsInMate(sfen, ["G*4h"])).toBe(false); // the king takes it
+    expect(endsInMate(sfen, ["5a5b"])).toBe(false); // no check
+    expect(endsInMate(sfen, ["G*5h", "5i4i"])).toBe(false); // not a legal defence, and even
+    expect(endsInMate(sfen, ["G*5g"])).toBe(false); // occupied
+    expect(endsInMate(sfen, [])).toBe(false);
+  });
+});
+
 describe("passing the move for threats", () => {
   it("flips the side to move, except when the side to move is in check", async () => {
     const { passedPosition } = await import("../src/core/threat.js");

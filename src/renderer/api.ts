@@ -90,6 +90,8 @@ export type Ply = {
   /** Checked facts about why a mistake was one. */
   why: { kind: string; text: string }[];
   missedThreat: boolean;
+  /** First move of the mate a mistake left standing (詰めろ), or "". */
+  tsumeroText: string;
 };
 
 export type Labelled = { name: string; ply: number };
